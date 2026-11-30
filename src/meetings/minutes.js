@@ -1,8 +1,8 @@
 // Meetings module: minutes. Notes (or Claude's draft) → a draft the meeting reviews and edits →
 // Save minutes (decisions, new actions, follow-ups on existing actions, parked items; status
 // "Minutes draft") → only the CEO approves (status "Minutes approved", meeting locked).
-// Every item raised for the meeting must end as a decision, an action (new or an existing one
-// followed up) or parked – Save is refused until each one has an outcome.
+// Items raised can be linked to a decision, an action or parked; an item left without an outcome
+// is simply carried to the next meeting (30 Nov 2026, CEO: "make the minutes clean and not complicated").
 //
 // Draft shape (meetings.draft, also what the review form posts back):
 //   { source, summary, next, parked: [text],
@@ -110,11 +110,9 @@ async function save(db, user, meeting, body, { now }) {
     if (!a.owner) errors.push(`“${a.title || 'An action'}” needs an owner from this group.`);
     if (!a.due) errors.push(`“${a.title || 'An action'}” needs a due date.`);
   }
-  const open = unresolved(draft, ctx.items);
-  if (open.length) errors.push(`${open.length} item${open.length === 1 ? '' : 's'} raised for this meeting ${open.length === 1 ? 'has' : 'have'} no outcome – choose decision, action or parked (shown in red).`);
   if (errors.length) {
     await storeDraft(db, user, meeting, draft);
-    return { error: [...new Set(errors)].join(' '), unresolved: open, draft };
+    return { error: [...new Set(errors)].join(' '), unresolved: [], draft };
   }
   const t = D.today(now);
   const label = `Minutes ${meeting.held_on}`;
@@ -126,14 +124,14 @@ async function save(db, user, meeting, body, { now }) {
         const r = draft.dec[k];
         if (!kept(r)) continue;
         const out = await D.createDecision(tx, user, group, { text: r.text, area: r.area, branch: r.branch, date: meeting.held_on }, { now, meetingId: meeting.id, tx });
-        if (out.error) throw new Error(out.error);
+        if (out.error) throw Object.assign(new Error(out.error), { userMessage: true });
         made.dec[k] = out.id;
       }
       for (const k of keys(draft.act)) {
         const r = draft.act[k];
         if (!kept(r)) continue;
         const out = await D.createAction(tx, user, group, { ...r, status: 'ns' }, { now, meetingId: meeting.id, source: label, tx });
-        if (out.error) throw new Error(out.error);
+        if (out.error) throw Object.assign(new Error(out.error), { userMessage: true });
         made.act[k] = out.id;
       }
       const applied = [];
@@ -143,13 +141,18 @@ async function save(db, user, meeting, body, { now }) {
         const a = await D.loadAction(tx, user, r.action_id, { now });
         if (!a) continue;
         const out = await D.updateAction(tx, user, a, { status: r.status, note: r.note || `Discussed at ${label}` }, { now, tx, raised: true, quiet: true });
-        if (out.error) throw new Error(out.error);
+        if (out.error) throw Object.assign(new Error(out.error), { userMessage: true });
         made.upd[k] = a.id;
         applied.push({ action_id: a.id, title: a.title, status: r.status, note: r.note });
       }
       const parked = [...draft.parked];
       for (const it of ctx.items) {
         const o = draft.out[`i${it.id}`];
+        if (!o || unresolved(draft, [it]).length) {
+          // No outcome: the item waits for the next meeting of the group.
+          await tx.query('UPDATE agenda_items SET meeting_id = NULL WHERE id = $1 AND outcome IS NULL', [it.id]);
+          continue;
+        }
         let outcome; let ref = null;
         if (o === 'parked') { outcome = 'parked'; if (!parked.includes(it.text)) parked.push(it.text); } else {
           const [kind, k] = o.split(':');
@@ -165,7 +168,7 @@ async function save(db, user, meeting, body, { now }) {
       await E.meetingEvent(tx, user, meeting, 'minutes', [n('dec', 'decision'), n('act', 'new action'), n('upd', 'follow-up')].filter(Boolean).join(', '));
     });
   } catch (err) {
-    if (/salary|pay/i.test(err.message) || /p4u_mentions_salary|check constraint/i.test(err.message)) return { error: 'Salaries and pay can’t be stored in this app (privacy rule).', draft };
+    if (err.userMessage) { await storeDraft(db, user, meeting, draft); return { error: err.message, draft }; }
     throw err;
   }
   return { ok: true };
