@@ -120,14 +120,19 @@ test('access is enforced on the server: other groups (and CEO 1:1s) answer 404 �
   assert.equal((await ceo.get('/meetings/ceo')).status, 200);
 });
 
-test('actions: create, flags, quick status with history; salary guard; owner must be in the group', async () => {
+test('actions: create, flags, quick status with history; pay can be discussed; owner must be in the group', async () => {
   const alia = await login('alia');
   let r = await alia.post('/meetings/g/council/actions', { title: 'Zuellig payment plan', owner: String(uid.alia), due: '2026-10-20', area: 'fin', branch: 'HQ', priority: 'High', needs_ceo: '1' });
   assert.equal(r.status, 302);
   const a = await one("SELECT * FROM actions WHERE title = 'Zuellig payment plan'");
   assert.equal(a.group_id, gid.council);
-  r = await alia.post('/meetings/g/council/actions', { title: 'Bayar gaji staff', owner: String(uid.alia) });
-  assert.match(decodeURIComponent(r.location), /Salaries and pay/);
+  // Meetings may mention pay (CEO 30 Nov 2026) – the groups are private.
+  r = await alia.post('/meetings/g/council/actions', { title: 'Bayar gaji staff', owner: String(uid.alia), due: '2026-10-25' });
+  assert.doesNotMatch(decodeURIComponent(r.location), /Salaries and pay/);
+  assert.ok(await one("SELECT 1 AS x FROM actions WHERE title = 'Bayar gaji staff'"));
+  await db.query("DELETE FROM action_updates WHERE action_id IN (SELECT id FROM actions WHERE title = 'Bayar gaji staff')");
+  await db.query("DELETE FROM meeting_events WHERE text LIKE '%Bayar gaji%'");
+  await db.query("DELETE FROM actions WHERE title = 'Bayar gaji staff'");
   r = await alia.post('/meetings/g/council/actions', { title: 'Owner from elsewhere', owner: String(uid.hafizah) });
   assert.match(decodeURIComponent(r.location), /must be in this meeting group/);
 
@@ -203,7 +208,7 @@ test('meeting: agenda order, updates sync “help needed” into items, who can 
   assert.equal((await alia.post(`/meetings/m/${mid}/update/delete`, { user: String(uid.hafizah) })).status, 403);
 });
 
-test('minutes (manual): every raised item needs an outcome; save creates decisions/actions/follow-ups; only the CEO approves; then locked', async () => {
+test('minutes (manual): an item with no outcome goes to the next meeting; save creates decisions/actions/follow-ups; only the CEO approves; then locked', async () => {
   const ceo = await login('admin');
   let r = await ceo.post('/meetings/g/council/meetings', { date: '2026-11-09', time: '11:00' });
   const mid = Number(r.location.match(/\/meetings\/m\/(\d+)/)[1]);
@@ -216,7 +221,7 @@ test('minutes (manual): every raised item needs an outcome; save creates decisio
   r = await hanin.post(`/meetings/m/${mid}/minutes`, { op: 'manual', notes: 'Roster dibincang. Uniform – tunggu bulan depan.' });
   assert.equal(r.status, 302);
   const page = await hanin.get(`/meetings/m/${mid}?tab=minutes`);
-  assert.match(page.html, /Review the minutes/);
+  assert.match(page.html, /Save minutes/);
 
   const form = {
     op: 'save', summary: 'Roster agreed; uniform parked.',
@@ -226,21 +231,18 @@ test('minutes (manual): every raised item needs an outcome; save creates decisio
     [`out[i${items[0].id}]`]: 'dec:k0', next: 'Mon 16 Nov 11am',
   };
   r = await hanin.post(`/meetings/m/${mid}/minutes`, form);
-  assert.match(decodeURIComponent(r.location), /no outcome/);
-  assert.match(r.location, new RegExp(`unresolved=${items[1].id}`));
-  assert.equal((await one('SELECT status FROM meetings WHERE id = $1', [mid])).status, 'planned');
-
-  r = await hanin.post(`/meetings/m/${mid}/minutes`, { ...form, [`out[i${items[1].id}]`]: 'parked' });
   assert.match(decodeURIComponent(r.location), /waiting for Dr Aisyah/);
   const m = await one('SELECT * FROM meetings WHERE id = $1', [mid]);
   assert.equal(m.status, 'draft');
-  assert.deepEqual(m.parked, ['Staff uniform']);
+  assert.deepEqual(m.parked, []);
   assert.equal((await one('SELECT count(*)::int AS n FROM decisions WHERE meeting_id = $1', [mid])).n, 1);
   const act = await one('SELECT * FROM actions WHERE source_meeting_id = $1', [mid]);
   assert.equal(act.title, 'Publish Ampang roster');
   assert.equal((await one('SELECT raised_count, status FROM actions WHERE id = $1', [zuellig.id])).raised_count, 2, 'follow-up counts as raised again');
   assert.equal((await one('SELECT outcome FROM agenda_items WHERE id = $1', [items[0].id])).outcome, 'decision');
-  assert.equal((await one('SELECT outcome FROM agenda_items WHERE id = $1', [items[1].id])).outcome, 'parked');
+  const carried = await one('SELECT outcome, meeting_id FROM agenda_items WHERE id = $1', [items[1].id]);
+  assert.equal(carried.outcome, null, 'no outcome → waits for the next meeting');
+  assert.equal(carried.meeting_id, null);
 
   // Only the CEO approves.
   assert.equal((await hanin.post(`/meetings/m/${mid}/approve`, {})).status, 403);
@@ -372,27 +374,30 @@ test('CEO overview, WhatsApp reminder, Needs you, and the CEO edits groups', asy
   assert.ok((await one("SELECT 1 AS x FROM audit_log WHERE table_name = 'meeting_group_members'")));
 });
 
-test('no page in the module mentions salaries; the database refuses them too', async () => {
+test('meetings: no salary text out of the box; the database allows pay talk in meeting tables only', async () => {
   const ceo = await login('admin');
   for (const p of ['/meetings', '/meetings/ceo', '/meetings/decisions', '/meetings/actions', '/meetings/g/council', '/meetings/admin/groups']) {
     const r = await ceo.get(p);
     assert.equal(r.status, 200, p);
     assert.doesNotMatch(r.html.replace(/Salaries and pay can’t be stored/g, ''), /salary|gaji|payroll/i, p);
   }
-  await assert.rejects(db.query("INSERT INTO decisions (group_id, decided_on, text) VALUES ($1, '2026-11-09', 'Naik gaji 5%')", [gid.council]));
-  await assert.rejects(db.query("INSERT INTO private_notes (user_id, text) VALUES ($1, 'payroll check')", [uid.alia]));
+  await db.query("INSERT INTO decisions (group_id, decided_on, text) VALUES ($1, '2026-11-09', 'Naik gaji 5%')", [gid.council]);
+  await db.query("INSERT INTO private_notes (user_id, text) VALUES ($1, 'payroll check')", [uid.alia]);
+  await db.query("DELETE FROM decisions WHERE text = 'Naik gaji 5%'");
+  await db.query("DELETE FROM private_notes WHERE text = 'payroll check'");
+  // Outside Meetings the guard stays.
+  await assert.rejects(db.query("INSERT INTO news (title) VALUES ('Gaji naik')"), /check constraint/);
 });
 
-test('import: prototype data comes in once, owners matched, duplicates of a meeting merged, salary rows skipped', async () => {
+test('import: prototype data comes in once, owners matched, duplicates of a meeting merged, pay rows kept (Meetings allow pay talk)', async () => {
   const { importExport } = require('../../src/meetings/import');
   const data = require('../fixtures/meetings-sample.json');
   const s = await importExport(db, data);
-  assert.equal(s.actions, 4, '3 council + 1 bm (the salary one skipped)');
+  assert.equal(s.actions, 5, '4 council + 1 bm (the pay one is kept since 30 Nov 2026)');
   assert.equal(s.decisions, 1);
   assert.equal(s.meetings, 1, 'two copies of the same meeting → one');
   assert.deepEqual(s.unmatched, ['ghost']);
-  assert.equal(s.skipped.length, 1);
-  assert.match(s.skipped[0], /council:a04/);
+  assert.equal(s.skipped.length, 0);
   const a = await one("SELECT * FROM actions WHERE import_key = 'council:a01'");
   assert.equal(a.owner_user_id, uid.alia);
   assert.equal(a.group_id, gid.council);

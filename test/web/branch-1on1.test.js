@@ -238,9 +238,10 @@ test('next step → new action (owner, due); history newest first; follow-ups in
   assert.match(flash(r), /next step/i);
   r = await hanin.post('/meetings/g/jh-1on1/followups', { date: '2026-11-10', kind: 'call', checked: 'x' });
   assert.match(flash(r), /future/);
-  // Salary guard.
+  // Pay can be discussed in Meetings (CEO 30 Nov 2026).
   r = await hanin.post('/meetings/g/jh-1on1/followups', { kind: 'call', checked: 'Salary advance for staff' });
-  assert.equal((await one("SELECT count(*)::int AS n FROM followups WHERE checked LIKE 'Salary%'")).n, 0);
+  assert.equal((await one("SELECT count(*)::int AS n FROM followups WHERE checked LIKE 'Salary%'")).n, 1);
+  await db.query("DELETE FROM followups WHERE checked LIKE 'Salary%'");
 
   // Any group: council follow-up with a branch.
   r = await hanin.post('/meetings/g/council/followups', { kind: 'meeting', checked: 'Bangi signage quote', branch: 'BGI' });

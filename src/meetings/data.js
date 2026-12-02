@@ -4,7 +4,6 @@
 
 const calc = require('../calc');
 const { isRealDate } = require('../lib/dates');
-const { mentionsSalary, SALARY_MESSAGE } = require('../privacy');
 const A = require('./access');
 const F = require('./flags');
 const E = require('./events');
@@ -17,12 +16,12 @@ async function audit(q, user, action, table, key, oldValue, newValue) {
     [user ? user.id : null, action, table, String(key), oldValue == null ? null : JSON.stringify(oldValue), newValue == null ? null : JSON.stringify(newValue)]);
 }
 
-// Free text from a form: trimmed, length-limited, never salary/pay details.
+// Free text from a form: trimmed, length-limited. Meetings may mention pay (CEO 30 Nov 2026 – groups are private;
+// the salary guard stays everywhere else in the app).
 function clean(value, { max = 500, label = 'This box', required = false } = {}) {
   const s = String(value ?? '').replace(/\r\n/g, '\n').trim();
   if (!s) return required ? { error: `${label} is empty.` } : { value: null };
   if (s.length > max) return { error: `${label} is too long (${max} characters at most).` };
-  if (mentionsSalary(s)) return { error: SALARY_MESSAGE };
   return { value: s };
 }
 const oneOf = (v, list, dflt) => (list.includes(v) ? v : dflt);

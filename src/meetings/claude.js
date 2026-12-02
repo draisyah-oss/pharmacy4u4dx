@@ -35,8 +35,7 @@ const SCHEMA = {
 
 const SYSTEM = `You write meeting minutes for IMAN Wellness / Pharmacy4U, a community pharmacy chain in Malaysia.
 Notes mix Bahasa Melayu and English; keep that mix and write short, clear lines.
-A decision is something agreed or approved. An action is a task someone must do, with an owner and a due date.
-Never include salaries, pay, gaji, EPF/KWSP or SOCSO details – leave them out of every field.`;
+A decision is something agreed or approved. An action is a task someone must do, with an owner and a due date.`;
 
 function prompt({ meeting, members, items, updates, openActions, today }) {
   const nextMon = calc.addDays(calc.weekStart(today), 7);

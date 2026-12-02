@@ -114,7 +114,6 @@ async function create(db, user, group, body, { now }) {
       refType: 'followup', refId: id, text, ceoOnly });
     return { ok: true, id, newActionId: newId, closed: status === 'dn' };
   }).catch((err) => {
-    if (/p4u_mentions_salary|check constraint|salary/i.test(err.message)) return { error: 'Salaries and pay can’t be stored in this app (privacy rule).' };
     if (/owner must be|needs|empty|too long/i.test(err.message)) return { error: err.message };
     throw err;
   });

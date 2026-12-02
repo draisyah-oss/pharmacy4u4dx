@@ -1616,6 +1616,11 @@ html body.view-phone .sn-collapse { display: none !important; }
 .mt-rows li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .mt-draft { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .mt-draft-body { display: grid; gap: 6px; min-width: 0; }
+.mt-minutes h3 { margin: 18px 0 6px; font-size: 1rem; }
+.mt-minutes textarea, .mt-minutes #mn-next { width: 100%; }
+.mt-more { margin: 10px 0; }
+.mt-more > summary { cursor: pointer; color: var(--brand, #004aad); padding: 4px 0; }
+.mt-draft-body .mt-more { margin: 0; font-size: .9rem; }
 .mt-keep input { width: 22px; height: 22px; margin-top: 10px; }
 .mt-copytext { width: 100%; font: 0.9rem/1.5 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--page); }
 .mt-hist { padding-left: 18px; display: grid; gap: 4px; }
