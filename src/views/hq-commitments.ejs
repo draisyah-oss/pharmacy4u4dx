@@ -26,8 +26,7 @@
            const t = doneTyped(c.id); const v = t !== undefined ? t : (c.done || '');
            const off = canActFor(c.person_id) ? '' : ' disabled'; %>
         <fieldset class="commit-done">
-          <legend><b><%= c.person_name %></b>: <%= c.commitment %><% if (c.moves) { %><span class="muted small"> – <%= c.moves %></span><% } %>
-            <% const lf = c.slot === 2 ? null : lastFocus.get(c.person_id); if (lf && lf.length) { %><br><span class="small">Focus was: <%= lf.map(function (f) { return f.focus; }).join(' · ') %></span><% } %></legend>
+          <legend><b><%= c.person_name %></b>: <%= c.commitment %><% if (c.moves) { %><span class="muted small"> – <%= c.moves %></span><% } %></legend>
           <div class="yesno yesno-3">
             <label class="yn yn-yes"><input type="radio" name="done[k<%= c.id %>]" value="yes"<%= v === 'yes' ? ' checked' : '' %><%= off %>><span>Done</span></label>
             <label class="yn yn-partly"><input type="radio" name="done[k<%= c.id %>]" value="partly"<%= v === 'partly' ? ' checked' : '' %><%= off %>><span>Partly</span></label>
@@ -35,6 +34,25 @@
           </div>
         </fieldset>
       <% }) %>
+    </section>
+
+    <%# Change request #7 (14 Dec, CEO): last week's focuses are reviewed too. %>
+    <section class="wk-card" aria-labelledby="lastf-h">
+      <h2 id="lastf-h">Last week’s focuses <span class="muted small"><%= focusKept.made ? focusKept.kept + ' of ' + focusKept.made + ' done' + (focusKept.unmarked ? ' · ' + focusKept.unmarked + ' not marked yet' : '') : '' %></span></h2>
+      <% if (!focusKept.made) { %><p class="muted">No focuses were set for the week of <%= fmtDate(prev) %>.</p><% } %>
+      <% people.forEach(function (p) { (lastFocus.get(p.id) || []).forEach(function (f) {
+           const fk = 'p' + p.id + 's' + f.slot;
+           const t = typed && typed.fdone ? typed.fdone[fk] : undefined; const v = t !== undefined ? t : (f.done || '');
+           const off = (ceo || canActFor(p.id)) && !tooOld ? '' : ' disabled'; %>
+        <fieldset class="commit-done">
+          <legend><b><%= p.name %></b>: <%= f.focus %><% if (f.status !== 'approved') { %><span class="muted small"> – was never approved</span><% } %></legend>
+          <div class="yesno yesno-3">
+            <label class="yn yn-yes"><input type="radio" name="fdone[<%= fk %>]" value="yes"<%= v === 'yes' ? ' checked' : '' %><%= off %>><span>Done</span></label>
+            <label class="yn yn-partly"><input type="radio" name="fdone[<%= fk %>]" value="partly"<%= v === 'partly' ? ' checked' : '' %><%= off %>><span>Partly</span></label>
+            <label class="yn yn-no"><input type="radio" name="fdone[<%= fk %>]" value="no"<%= v === 'no' ? ' checked' : '' %><%= off %>><span>No</span></label>
+          </div>
+        </fieldset>
+      <% }) }) %>
     </section>
 
     <section class="wk-card" aria-labelledby="new-h">
@@ -53,6 +71,7 @@
               <label class="wk-field"><span class="wk-label">Focus <%= slot %><%= slot === 2 ? ' (optional)' : '' %>
                 <% if (fo) { %><span class="small <%= fo.status === 'approved' ? 's-on_track' : 's-watch' %>"><%= fo.status === 'approved' ? '✔ approved' : 'proposed by ' + (fo.proposed_by_name || p.name) + ' – waiting for the CEO' %></span><% } %></span>
                 <input name="<%= fk %>[p<%= p.id %>][text]" value="<%= tf ? tf.text : (fo ? fo.focus : '') %>" maxlength="200" placeholder="<%= ceo ? 'Set the focus' : 'Propose your focus' %><%= slot === 1 ? ' – e.g. Ampang 0 out of stock by Fri' : '' %>"<%= foff %>></label>
+              <% if (!foff) { %><input type="hidden" name="<%= fk %>[p<%= p.id %>][orig]" value="<%= fo ? fo.focus : '' %>"><% } %>
               <% if (ceo && fo && fo.status === 'proposed') { %><label class="att-box"><input type="checkbox" name="<%= fk %>[p<%= p.id %>][approve]" value="1"> Approve</label><% } %>
               <% if (errors[ek]) { %><span class="wk-error"><%= errors[ek] %></span><% } %>
             </div>
@@ -66,10 +85,12 @@
             <div class="commit-slot<%= errors[ek] ? ' has-error' : '' %>">
               <label class="wk-field"><span class="wk-label">Commitment <%= slot %><%= slot === 2 ? ' (optional)' : '' %> – this week I will…</span>
                 <textarea name="<%= ck %>[p<%= p.id %>][text]" rows="2" maxlength="300"<%= off %>><%= text || '' %></textarea></label>
+              <% if (!off) { %><input type="hidden" name="<%= ck %>[p<%= p.id %>][orig]" value="<%= c ? c.commitment + '‖' + (c.moves || '') + '‖' + (c.by_when || '') : '' %>"><% } %>
               <div class="commit-row">
                 <label class="wk-field"><span class="wk-label">To move</span>
                   <select name="<%= ck %>[p<%= p.id %>][moves]"<%= off %>><option value="">–</option>
-                    <% (moves.get(p.id) || []).forEach(function (m) { %><option value="<%= m %>"<%= m === mv ? ' selected' : '' %>><%= m %></option><% }) %>
+                    <% const ml = moves.get(p.id) || []; if (c && c.moves && ml.indexOf(c.moves) < 0) { %><option value="<%= c.moves %>"<%= c.moves === mv ? ' selected' : '' %>><%= c.moves %> (old)</option><% } %>
+                    <% ml.forEach(function (m) { %><option value="<%= m %>"<%= m === mv ? ' selected' : '' %>><%= m %></option><% }) %>
                   </select></label>
                 <label class="wk-field"><span class="wk-label">By when</span><input type="date" name="<%= ck %>[p<%= p.id %>][by]" value="<%= by || '' %>"<%= off %>></label>
               </div>
@@ -79,7 +100,8 @@
         </div>
       <% }) %>
     </section>
-    <% if (anyEditable) { %><button class="button wide" type="submit">Save commitments</button><% } %>
+    <% if (anyEditable) { %><button class="button wide" type="submit">Save commitments</button>
+      <p class="small muted">Only the boxes you change are saved – what others typed on their own phone is kept. If someone changed the same box after you opened this page, you’ll be asked to reload.</p><% } %>
   </form>
 </main>
 </body>
