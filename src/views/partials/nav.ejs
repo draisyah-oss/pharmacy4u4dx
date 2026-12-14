@@ -12,24 +12,18 @@
      let quick = []; let groups = [];
      // Inventory (19 Oct): out-of-stock inbox + transfers – only the inventory team (Alia, Syarafana, Fariz) and admin.
      const inv = role === 'admin' || Boolean(user.inventory);
-     // 3 Nov: Ordering & payments (/inventory) – also for the payments team (Azwani).
-     const board = ['inventory', '/inventory', 'Ordering & payments', 'order payment supplier budget cash plan approve paid transfer mr eve daily plan'];
      // 11 Nov: Zakat group – Zakat claims (BR, WM, JH people, HQ, admin) and Zakat quotation (every branch
      // manager for their branch, every HQ login, admin).
      const claimsItem = ['zakat', '/zakat' + (many && typeof branch !== 'undefined' && branch && ['BR', 'WM', 'JH'].includes(branch.code) ? '?branch=' + branch.code : ''), 'Zakat claims', 'zakat claim payment bid contract supplier'];
      const quote = ['quotations', '/quotations', 'Zakat quotation', 'quotation quote rfq zakat medkad price markup pdf'];
      const zakatGroup = [...(zakatHere || many ? [claimsItem] : []), ...(many || role === 'hq_staff' || role === 'branch_manager' ? [quote] : [])];
-     const inventory = inv ? [['Inventory', [board, ['oosinbox', '/oos/inbox', 'Out-of-stock inbox', 'oos restock answer'],
-       ['oostransfers', '/oos/transfers', 'Deliveries to send', 'oos transfer delivery send hq'],
+     // Change request #6 (14 Dec, CEO): Ordering & payments and Deliveries to send are off the menu (pages and data kept).
+     const inventory = inv ? [['Inventory', [['oosinbox', '/oos/inbox', 'Out-of-stock inbox', 'oos restock answer'],
        ['oosactivity', '/oos/activity', 'Activity log', 'oos seen question reply follow up whatsapp'],
        ['oosproducts', '/oos/products', 'Product list (Dynamod)', 'masterlist dynamod stock id barcode upload cost price margin']]]]
-       : (user.payments || role === 'hq' || role === 'hq_staff') ? [['Inventory', [board]]] : []; // 4 Nov: all HQ see Ordering & payments
-     // Projects (HQ team only), with the wiki checklist as a sub-item (full HQ and admin open it).
-     // Milestones with a step checklist (19 Oct, e.g. min/max top 300) are sub-items too, with done / total.
-     const stepItems = (typeof stepMenu !== 'undefined' && stepMenu ? stepMenu : []).map(function (m) {
-       return ['steps-' + m.id, '/hq/projects/' + m.id + '/steps', m.milestone, 'steps checklist project', 'sub', m.done + '/' + m.total]; });
-     const projects = ['Projects', [['projects', '/hq/projects', 'Projects', 'milestones'], ...stepItems,
-       ...(role === 'admin' || role === 'hq' ? [['hqwiki', '/hq/wiki', 'Wiki checklist', 'company wiki sop jd policy', 'sub']] : [])]];
+       : [];
+     // Change request #6 (14 Dec, CEO): the Projects menu is gone; the Wiki checklist moved under HQ.
+     const wikiItem = ['hqwiki', '/hq/wiki', 'Wiki checklist', 'company wiki sop jd policy'];
      if (role === 'branch_staff') {
        quick = [['daily', '/daily', 'Daily entry'], ['myweek', '/my-week', 'My week']];
        groups = [['Branch', [['daily', '/daily', 'Daily entry', 'log today'], ['scoreboard', '/scoreboard', 'Scoreboard', 'week lead'], ['myweek', '/my-week', 'My week', 'commitment wig'],
@@ -40,7 +34,6 @@
          ['My work', [['hqtoday', '/hq/today', 'Weekly check-in', 'tasks weekly my week day'],
            ['hqcommit', '/hq', 'HQ WIG session', 'my kpis input numbers weekly commitments focus monday']]],
          ...inventory,
-         projects,
          ['Scoreboards', [['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi'], ['group', '/group', 'Group scoreboard', 'branches company'],
            ['sales', '/sales', 'Sales', 'ytd daily year b2b grab zakat'], ['oosboard', '/oos/scoreboard', 'Out-of-stock scoreboard', 'oos restock']]],
        ];
@@ -56,14 +49,12 @@
          ['Company', [['group', '/group', 'Group scoreboard', 'branches'], ['sales', '/sales', 'Sales', 'ytd daily year b2b grab zakat'],
            ['oosboard', '/oos/scoreboard', 'Out-of-stock scoreboard', 'oos restock']]],
        ];
-       // 12 Nov: a branch manager with project steps (HQ move) sees them under Projects.
-       if (role === 'branch_manager' && stepItems.length) groups.push(['Projects', stepItems.map(function (x) { return [x[0], x[1], x[2], x[3], undefined, x[5]]; })]);
        if (many) {
          groups.push(['HQ', [['hqtoday', '/hq/today', 'HQ weekly check-in', 'tasks weekly day'],
            ['hqcommit', '/hq', 'HQ WIG session', 'hq input kpi numbers b2b weekly commitments focus monday 10am'],
            ['hqupdate', '/hq/update', 'Weekly Branch Manager Meeting', 'managers monday 4pm branches actions update'],
-           ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi']]]);
-         groups.push(...inventory, projects);
+           ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi'], wikiItem]]);
+         groups.push(...inventory);
        }
        if (role === 'admin') {
          quick.push(['/admin', '/admin', 'Admin']);
@@ -85,20 +76,14 @@
        ['meetingsdecisions', '/meetings/decisions', 'Decision log', 'decisions search', 'sub'],
        ...(user.is_super && role === 'admin' ? [['meetingsceo', '/meetings/ceo', 'CEO overview', 'overdue waiting decision blocked', 'sub'],
          ['meetingsadmin', '/meetings/admin/groups', 'Meeting groups', 'members groups edit', 'sub']] : [])]]);
-     // 6 Nov: Pharmacy4U Academy (trial) – 5 minutes a day of learning, for everyone logged in.
-     groups.push(['Academy', [['academy', '/academy', 'Pharmacy4U Academy', 'learn learning training quiz module cards role-play challenge xp'],
-  ['academyranks', '/academy/ranks', 'Ranks', 'academy ranks leaderboard badges level streak', 'sub'],
-       ...(['branch_manager', 'hq', 'admin'].includes(role) ? [['academymanager', '/academy/manager', 'Who has finished', 'academy manager verify challenge', 'sub']] : [])]]);
-     // 6 Nov: invoice scan – everyone scans supplier invoices into the Finance inbox.
-     groups.push(['Invoices', [['invoices', '/invoices', 'Invoices', 'invoice scan supplier finance dynamod pdf bill receipt'],
-       ['invoicenew', '/invoices/new', 'Scan an invoice', 'invoice scan photo camera supplier', 'sub']]]);
+     // Change request #6 (14 Dec, CEO): the Academy and Invoices menus are gone (pages and data kept).
      // 30 Oct: company policies (read only) for everyone, branch staff included.
      groups.push(['News & policies', [['news', '/news', 'News', 'news achievers awards stars reminder tip tazkirah announcements'], ['policies', '/policies', 'Policies', 'policy polisi hr leave cuti annual carry forward handbook']]]);
      // 28 Oct: everyone can ask for a change to the app (Mr 4DX builds it, the CEO approves).
      groups.push(['Improve the app', [['requests', '/requests', 'Request a change', 'improve suggest idea bug feature change mr 4dx']]]);
      // 3 Nov (CEO): the menu groups in this order.
      if (zakatGroup.length) groups.push(['Zakat', zakatGroup]);
-     const ORDER = ['Company', 'Scoreboards', 'Branch', 'Zakat', 'My work', 'HQ', 'Meetings', 'Academy', 'Monthly review', 'Inventory', 'Invoices', 'News & policies', 'Projects', 'Improve the app', 'Admin'];
+     const ORDER = ['Company', 'Scoreboards', 'Branch', 'Zakat', 'My work', 'HQ', 'Meetings', 'Monthly review', 'Inventory', 'News & policies', 'Improve the app', 'Admin'];
      const rank = (g) => { const i = ORDER.indexOf(g[0]); return i < 0 ? ORDER.length : i; };
      groups = groups.map(function (g, i) { return [g, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
      const count = (n, what) => '<span class="sn-badge" aria-label="' + n + ' ' + what + '">' + n + '</span>';
