@@ -17,12 +17,7 @@ async function forInventory(db, at, add) {
   const total = overdue + toAnswer;
   if (overdue) add('late', overdue, 'Out-of-stock reports overdue', `past the 11 am deadline · of ${total} open`, '/oos/inbox');
   if (toAnswer) add('today', toAnswer, 'Out-of-stock reports to answer', 'by 11 am the next working day', '/oos/inbox');
-  const xLate = await one(db, `SELECT count(*) AS n FROM oos_items WHERE answer IN ('hq_deliver', 'transfer') AND sent_at IS NULL
-    AND status = 'On the way' AND answered_at < $1::timestamptz - interval '24 hours'`, [at]);
-  const xTodo = await one(db, `SELECT count(*) AS n FROM oos_items WHERE answer IN ('hq_deliver', 'transfer') AND sent_at IS NULL
-    AND status = 'On the way' AND answered_at >= $1::timestamptz - interval '24 hours'`, [at]);
-  if (xLate) add('late', xLate, 'Deliveries late', 'not sent within 24 hours', '/oos/transfers');
-  if (xTodo) add('today', xTodo, 'Deliveries to send', 'HQ deliveries and transfers, within 24 hours', '/oos/transfers');
+  // Change request #6 (14 Dec, CEO): Deliveries to send is off the menu, so no Needs-you lines for it.
 }
 
 async function forInventoryChat(db, add) {
@@ -85,6 +80,12 @@ async function forCeo(db, today, add) {
   const proposed = (await db.query(`SELECT p.name FROM hq_focus f JOIN people p ON p.id = f.person_id
     WHERE f.week_start = $1 AND f.status = 'proposed' ORDER BY p.sort_order`, [week])).rows.map((r) => r.name);
   if (proposed.length) add('today', proposed.length, 'Focuses waiting for your approval', [...new Set(proposed)].join(', '), '/hq/commitments');
+  // Change request #7 (14 Dec): last week's HQ commitments and focuses still without Done / Partly / No.
+  const unmarked = await one(db, `SELECT (SELECT count(*) FROM hq_commitments c JOIN people p ON p.id = c.person_id
+      WHERE c.week_start = $1 AND c.done IS NULL AND p.active AND p.branch_id IS NULL)
+    + (SELECT count(*) FROM hq_focus f JOIN people p ON p.id = f.person_id
+      WHERE f.week_start = $1 AND f.done IS NULL AND p.active AND p.branch_id IS NULL) AS n`, [prev]);
+  if (unmarked) add(dow(today) === 1 ? 'today' : 'late', unmarked, 'Last week’s HQ commitments not marked', 'Done / Partly / No at the HQ WIG session', '/hq/commitments');
   const late = (await db.query(`SELECT p.name FROM hq_actions a LEFT JOIN people p ON p.id = a.owner_person_id
     WHERE a.status = 'Open' AND a.due_date < $1`, [today])).rows;
   if (late.length) {
@@ -232,25 +233,8 @@ async function buildNeeds(db, user, { at }) {
     const lc = await one(db, "SELECT count(*) AS n FROM measure_changes WHERE status = 'Waiting'", []);
     if (lc) add('today', lc, 'Lead measure changes to approve', 'from the branch managers', '/branch/measures#waiting');
   }
-  // 3 Nov: supplier payments – the CEO approves lines due within a week; Azwani marks approved ones paid.
-  try {
-    if (user.role === 'admin' && user.is_super) {
-      const n = await one(db, "SELECT count(*) AS n FROM inv_payments WHERE approved IS NULL AND NOT paid AND (pay_date IS NULL OR pay_date <= ($1::date + 7))", [today]);
-      if (n) add('today', n, 'Supplier payments to approve', 'due within a week', '/inventory#payments');
-    }
-    if (user.payments) {
-      const n = await one(db, "SELECT count(*) AS n FROM inv_payments WHERE approved IN ('Yes', 'Partial') AND NOT paid AND pay_date <= $1::date", [today]);
-      if (n) add('today', n, 'Supplier payments to mark paid', 'approved and due', '/inventory#payments');
-    }
-  } catch (err) { console.error('Needs you – payments:', err.message); }
-  // 6 Nov: scanned supplier invoices – Finance (the payments team) enters them in Dynamod.
-  try {
-    if (user.payments) {
-      const n = await one(db, "SELECT count(*) AS n FROM invoices WHERE status = 'Received'", []);
-      const old = n ? await one(db, "SELECT count(*) AS n FROM invoices WHERE status = 'Received' AND created_at < $1::timestamptz - interval '3 days'", [at]) : 0;
-      if (n) add(old ? 'late' : 'todo', n, 'Invoices not yet entered in Dynamod', old ? `${old} scanned over 3 days ago` : 'scanned by HQ and the outlets', '/invoices?status=Received');
-    }
-  } catch (err) { console.error('Needs you – invoices:', err.message); }
+  // Change request #6 (14 Dec, CEO): Ordering & payments and Invoices are off the menu – their Needs-you
+  // lines (supplier payments to approve / mark paid, invoices not entered) are gone too. Data kept.
   if (user.role === 'admin' && user.is_super && c.fresh) add('today', c.fresh, 'App change requests to approve', 'Mr 4DX makes them once you approve', '/requests');
   if (c.asked) add('today', c.asked, 'Mr 4DX asked about your app change', 'answer so it can be made', '/requests');
   items.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);

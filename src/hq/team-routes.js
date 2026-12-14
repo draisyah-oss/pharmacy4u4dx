@@ -101,6 +101,12 @@ function hqTeamRoutes(db, { now, trackerStart }) {
     return { today, start, weeks, week };
   }
 
+  // Change request #7: last week's focuses – how many, how many marked Done, how many not marked.
+  function focusSummary(people, lastFocus) {
+    const all = people.flatMap((p) => lastFocus.get(p.id) || []);
+    return { made: all.length, kept: all.filter((f) => f.done === 'yes').length, unmarked: all.filter((f) => !f.done).length };
+  }
+
   async function renderCommitments(req, res, ctx, extra = {}) {
     // 19 Oct: the HQ WIG session shows the whole HQ team to everyone in it (HQ staff too); each
     // person still changes only their own focus and commitments (canActFor).
@@ -121,7 +127,7 @@ function hqTeamRoutes(db, { now, trackerStart }) {
     for (const p of people) openActions.set(p.id, await wig.openActionsFor(db, p.id));
     res.status(extra.status || 200).render('hq-commitments', {
       title: 'HQ WIG session', ...ctx, prev, people, last, current, moves, fmt, kept: team.keptSummary(last),
-      focus, lastFocus, openActions, branchActionSummary: wig.actionSummary(branchActions), ceo: wig.canApproveFocus(req.user),
+      focus, lastFocus, focusKept: focusSummary(people, lastFocus), openActions, branchActionSummary: wig.actionSummary(branchActions), ceo: wig.canApproveFocus(req.user),
       canActFor: (id) => !tooOld && team.canActFor(req.user, id), tooOld,
       pills: ctx.weeks.map((w) => ({ href: `/hq/commitments?week=${w}`, current: w === ctx.week, label: w === thisWeek ? 'This week' : fmt.weekLabel(w, calc.addDays(w, 6)) })),
       weekEnd: calc.addDays(ctx.week, 6), typed: extra.typed || null, errors: extra.errors || {},
@@ -150,9 +156,11 @@ function hqTeamRoutes(db, { now, trackerStart }) {
         const errors = Object.fromEntries(Object.entries(f.errors).map(([k, v]) => [`f${k}`, v]));
         return renderCommitments(req, res, ctx, { status: 400, errors, typed: req.body, err: 'Nothing saved – fix the boxes in red.' });
       }
+      const fd = await wig.saveFocusDone(db, req.user, { week: ctx.week, body: req.body, people, canActFor: (id) => team.canActFor(req.user, id) });
       const r = await team.saveCommitments(db, req.user, { week: ctx.week, body: req.body, people });
-      if (r.errors) return renderCommitments(req, res, ctx, { status: 400, errors: r.errors, typed: req.body, err: 'Focus saved – fix the commitments in red.' });
-      res.redirect(`/hq/commitments?week=${ctx.week}&ok=${encodeURIComponent(r.saved || f.saved ? 'Saved.' : 'No changes to save.')}`);
+      if (r.errors) return renderCommitments(req, res, ctx, { status: 400, errors: r.errors, typed: req.body, err: 'Focus saved – the commitments in red were NOT saved. Fix them and press Save again.' });
+      const n = (r.saved || 0) + (f.saved || 0) + (fd.saved || 0);
+      res.redirect(`/hq/commitments?week=${ctx.week}&ok=${encodeURIComponent(n ? `Saved – ${n} change${n === 1 ? '' : 's'}.` : 'No changes to save.')}`);
     } catch (err) { next(err); }
   });
 

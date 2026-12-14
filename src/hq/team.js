@@ -182,13 +182,15 @@ const SLOT_KEYS = { 1: 'c', 2: 'c2' };
 // What a commitment can move: the person's HQ measures, the project milestones they own, and any
 // extra aims for that person (app_settings hq_extra_moves, seed hq.extra_moves – e.g. the CEO's
 // "Remove bottlenecks for staff").
+// Change request #7 (14 Dec, CEO): "To move" offers only the current WIG lead measures (the person's HQ
+// measures and their extra aims) – no project milestones (Projects menu removed 9 Nov / 14 Dec) and no
+// Classroom aims (Classroom on hold).
 async function movesFor(db, person) {
   const measures = (await db.query('SELECT label FROM hq_measures WHERE active AND (person_id = $1 OR owner_name = $2) ORDER BY sort_order', [person.id, person.name])).rows.map((r) => r.label);
-  const projects = (await loadProjects(db)).filter((p) => ownsProject(p, person.name)).map((p) => `${p.project}: ${p.milestone}`);
   let extra = [];
   const row = (await db.query("SELECT value FROM app_settings WHERE key = 'hq_extra_moves'")).rows[0];
   if (row) { try { extra = JSON.parse(row.value)[person.name] || []; } catch { extra = []; } }
-  return [...extra, ...measures, ...projects];
+  return [...new Set([...extra, ...measures])].filter((m) => !/^classroom\b/i.test(String(m)));
 }
 
 function keptSummary(list) {
@@ -200,6 +202,7 @@ function keptSummary(list) {
 async function saveCommitments(db, user, { week, body, people }) {
   const prev = calc.addDays(week, -7);
   const lastWeek = await loadCommitmentWeek(db, prev);
+  const thisWeekRows = await loadCommitmentWeek(db, week);
   const errors = {};
   const plans = [];
 
@@ -220,8 +223,21 @@ async function saveCommitments(db, user, { week, body, people }) {
       const text = cleanText(t.text, { max: 300, label: 'Commitment' });
       if (text.error) { errors[ek] = text.error; continue; }
       const moves = String(t.moves ?? '').trim() || null;
-      if (moves && !(await movesFor(db, p)).includes(moves)) { errors[ek] = 'Pick what it moves from the list.'; continue; }
       const by = String(t.by ?? '').trim() || null;
+      // Change request #7: a box nobody touched on this page is left alone, so a save from a page opened
+      // earlier (the CEO's screen in the meeting) never wipes what the person typed on their own phone.
+      const stored = thisWeekRows.find((c) => c.person_id === p.id && (c.slot || 1) === Number(slot)) || null;
+      if (t.orig !== undefined) {
+        const sig = (txt, mv, bw) => (txt || mv || bw ? `${String(txt || '').replace(/\r\n?/g, '\n').trim()}‖${mv || ''}‖${bw || ''}` : '');
+        const posted = sig(text.value, moves, by);
+        const orig = String(t.orig).replace(/\r\n?/g, '\n');
+        const origSig = orig.replace(/‖/g, '') === '' ? '' : (() => { const [a, b, c2] = orig.split('‖'); return sig(a, b, c2); })();
+        const nowSig = stored ? sig(stored.commitment, stored.moves, stored.by_when) : '';
+        if (posted === origSig) continue;
+        if (nowSig !== origSig) { errors[ek] = `Changed by someone else since you opened this page – it now says “${stored ? stored.commitment : '(empty)'}”. Reload and try again.`; continue; }
+      }
+      // A "To move" kept from before (e.g. a project item no longer on the list) can stay as it was.
+      if (moves && !(await movesFor(db, p)).includes(moves) && !(stored && stored.moves === moves)) { errors[ek] = 'Pick what it moves from the list.'; continue; }
       if (by && !isRealDate(by)) { errors[ek] = 'By when: pick a real date.'; continue; }
       plans.push({ type: 'commit', person: p, slot: Number(slot), text: text.value, moves, by });
     }

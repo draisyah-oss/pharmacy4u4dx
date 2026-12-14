@@ -1,4 +1,8 @@
 [
-  { "id": 3, "live": "Out-of-stock reports now have three levels: Urgent (chronic patient waiting), Soon (within a few days) and Routine. Branches pick it when reporting and can change it in their table; the inbox lists Urgent first, then Soon.", "commit": "3c9689f" },
-  { "id": 2, "live": "BR's \"New neuropathy customers\" box and measure are removed (history kept). It stays tracked under POCT incl. Vibrasense.", "commit": "3c9689f" }
+  {"id": 7, "live": "HQ WIG session: last week's focuses now come back with Done / Partly / No; a box you didn't touch is never wiped by someone else's save (a real clash asks you to reload); \"To move\" shows only current lead measures (old projects kept as \"(old)\" where already chosen); the CEO gets \"Last week's HQ commitments not marked\" in Needs you. Fariz, Azwani and Arinah are removed, so only active HQ people show."},
+  {"id": 6, "live": "Academy, Invoices and Projects menus are gone, and Ordering & payments and Deliveries to send are off the Inventory menu (pages and data kept). The Wiki checklist is now under HQ. The Group scoreboard sales card shows \"Today so far\" from walk-in typed on Daily entry until the sales sheet has today's row."},
+  {"id": 5, "live": "WM's duplicate boxes (Digezmune x1, RM10 health screenings x2) are off – only one Digezmune (P6) and one RM10 health screening promo (P7) remain."},
+  {"id": 4, "live": "Walk-in sales, transactions and zakat can now be typed or +1'd on Daily entry during the day – they're marked \"Sheet at closing\". When the sales sheet has the day, its number replaces the typed one and the box locks."},
+  {"id": 3, "live": "Out-of-stock reports now have three levels: Urgent (chronic patient waiting), Soon (within a few days) and Routine. Branches pick it when reporting and can change it in their table; the inbox lists Urgent first, then Soon.", "commit": "3c9689f"},
+  {"id": 2, "live": "BR's \"New neuropathy customers\" box and measure are removed (history kept). It stays tracked under POCT incl. Vibrasense.", "commit": "3c9689f"}
 ]

@@ -280,6 +280,13 @@ async function saveFocus(db, user, { week, body, people, canActFor }) {
       const text = cleanText(t.text, { max: 200, label: 'Focus' });
       if (text.error) { errors[ek] = text.error; continue; }
       const before = (current.get(p.id) || []).find((f) => f.slot === slot) || null;
+      // Change request #7: leave a focus box alone when it wasn't touched on this page (unless the CEO
+      // ticked Approve), and don't overwrite one someone else changed since the page was opened.
+      const approveTick = ceo && (t.approve === '1' || t.approve === 'on');
+      if (t.orig !== undefined && !approveTick) {
+        if ((text.value || '') === String(t.orig)) continue;
+        if ((before ? before.focus : '') !== String(t.orig)) { errors[ek] = `Changed by someone else since you opened this page – it now says “${before ? before.focus : '(empty)'}”. Reload and try again.`; continue; }
+      }
       if (!text.value) { if (before) plans.push({ type: 'delete', p, slot, before }); continue; }
       const approve = ceo && (t.approve === '1' || t.approve === 'on' || !before || before.focus !== text.value || before.status === 'approved');
       const status = ceo ? (approve ? 'approved' : 'proposed') : (before && before.focus === text.value ? before.status : 'proposed');
@@ -312,7 +319,32 @@ async function saveFocus(db, user, { week, body, people, canActFor }) {
   return { saved: plans.length };
 }
 
+// Change request #7 (14 Dec, CEO): last week's focuses get Done / Partly / No at the HQ WIG session.
+// body.fdone = { p<person>s<slot>: 'yes' | 'partly' | 'no' }. CEO, admin and the person themselves.
+async function saveFocusDone(db, user, { week, body, people, canActFor }) {
+  const prev = require('../calc').addDays(week, -7);
+  const last = await loadFocusWeek(db, prev);
+  const typed = body.fdone || {};
+  const ceo = canApproveFocus(user);
+  let saved = 0;
+  await db.transaction(async (tx) => {
+    for (const p of people) {
+      for (const f of last.get(p.id) || []) {
+        const v = typed[`p${p.id}s${f.slot}`];
+        if (v === undefined || !(ceo || canActFor(p.id))) continue;
+        const next = ['yes', 'partly', 'no'].includes(v) ? v : null;
+        if (next === (f.done || null)) continue;
+        await tx.query('UPDATE hq_focus SET done = $4, updated_at = now() WHERE week_start = $1 AND person_id = $2 AND slot = $3', [prev, p.id, f.slot, next]);
+        await audit(tx, user, 'update', 'hq_focus', `HQ ${prev} ${p.name} focus${f.slot === 2 ? ' (2)' : ''} done`, f.done || null, next);
+        saved++;
+      }
+    }
+  });
+  return { saved };
+}
+
 module.exports = {
+  saveFocusDone,
   ACTION_STATUSES, RESULTS, RESULT_TEXT, MAX_ASKS,
   hqPeople, loadActions, actionsForBranchWig, openActionsFor, actionSummary, saveAsks, saveActionsAtMeeting,
   canCloseAction, setActionStatus, loadSession, saveSession, resultSummary,

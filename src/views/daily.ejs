@@ -119,7 +119,7 @@
                data-hint="<%= f.hint ? JSON.stringify(f.hint) : '' %>" data-max-of="<%= f.maxOf || '' %>" data-max-of-label="<%= f.maxOfLabel || '' %>"
                data-initial="<%= f.stored === null ? '' : f.stored %>">
             <div class="field-top">
-              <label for="<%= id %>"><%= f.label %><% if (f.fromSheet) { %> <span class="sheet-tag">Sales sheet</span><% } %></label>
+              <label for="<%= id %>"><%= f.label %><% if (f.fromSheet) { %> <span class="sheet-tag">Sales sheet</span><% } else if (f.sheetLater) { %> <span class="sheet-tag" title="Type it or tap +1 during the day – the sales sheet replaces it at closing">Sheet at closing</span><% } %></label>
               <span class="field-target"><%= targetText(f) %></span>
             </div>
 
