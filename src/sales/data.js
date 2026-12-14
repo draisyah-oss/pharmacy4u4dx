@@ -70,11 +70,22 @@ async function sheetYearCard(db, { today, code = null }) {
   const target = code ? ((await ytdTargetsAt(db, latest ? latest.date : today))[code] ?? null) : null;
   const ytd = sum.ytd[key] ?? null;
   return {
-    year, code, ytd, target, pct: target && ytd !== null ? ytd / target : null,
+    year, code, today, ytd, target, pct: target && ytd !== null ? ytd / target : null,
     month: sum.monthTotals[key] ?? null,
     latest: latest ? { date: latest.date, amount: latest[key] ?? null } : null,
+    todaySoFar: latest && latest.date === today ? null : await todaySoFar(db, today, code),
     b2b: code ? null : (sum.ytd.B2B ?? null),
   };
+}
+
+// Change request #6 (14 Dec, CEO): the sales sheet only has today's row after closing, so until then the
+// card also shows today's walk-in sales typed on Daily entry so far (box "walkin"). null when nothing
+// has been typed today.
+async function todaySoFar(db, today, code = null) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS n, coalesce(sum(e.value), 0) AS amount FROM daily_entries e JOIN branches b ON b.id = e.branch_id
+     WHERE b.active AND e.entry_date = $1 AND e.field_key = 'walkin' AND ($2::text IS NULL OR b.code = $2)`, [today, code]);
+  return rows[0].n ? { date: today, amount: Number(rows[0].amount) } : null;
 }
 
 // Progress since the first year in the sheet: year totals, growth on the year before, and a fair
@@ -121,4 +132,4 @@ async function yearOnYear(db, today, code = 'TOTAL') {
   return { years, chartYears, code, rows, likeForLike, lines, thisYear, currentMonth: Number(today.slice(5, 7)) };
 }
 
-module.exports = { yearOnYear, buildSalesView, sheetYearCard, latestDay, ytdTargetsAt };
+module.exports = { yearOnYear, buildSalesView, sheetYearCard, latestDay, ytdTargetsAt, todaySoFar };
