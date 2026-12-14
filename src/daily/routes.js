@@ -11,7 +11,7 @@ const { buildScoreboard } = require('../scoreboard/data');
 const { scoreboardAccess } = require('../scoreboard/routes');
 const fmt = require('../scoreboard/format');
 
-const { sheetFieldsFor } = require('../sheets/sync');
+const { sheetFieldsFor, sheetLockedFor } = require('../sheets/sync');
 const { safePath } = require('../lib/safe-path');
 const { isRealDate } = require('../lib/dates');
 const weekSheet = require('./week');
@@ -35,9 +35,10 @@ function dailyRoutes(db, { now, trackerStart, salesSheet }) {
 
   async function render(req, res, ctx, extra = {}) {
     const { branch, today, start, date } = ctx;
-    const sheetFields = await sheetFieldsFor(db, branch.id, salesSheet);
+    const { all: sheetAll, locked: sheetFields } = await sheetLockedFor(db, branch.id, date, salesSheet);
     const page = await loadDailyPage(db, { branch, date, user: req.user, trackerStart: start, sheetFields });
-    const sheet = sheetFields.size ? await salesSheet.status() : null;
+    for (const card of page.cards) for (const f of card.fields) if (sheetAll.has(f.key) && !sheetFields.has(f.key)) f.sheetLater = true;
+    const sheet = sheetAll.size ? await salesSheet.status() : null;
     const blocked = editBlockReason(req.user, branch.id, date, { today, trackerStart: start });
     // 28 Oct (JH first): "my boxes" – staff see their own boxes + Team by default, Everyone on request.
     const sheetView = await weekSheet.sheetViewOn(db, branch.code);
@@ -106,7 +107,7 @@ function dailyRoutes(db, { now, trackerStart, salesSheet }) {
       if (blocked) return res.status(403).render('message', { title: 'Can’t save', message: blocked });
 
       const input = req.body.f || {};
-      const sheetFields = await sheetFieldsFor(db, ctx.branch.id, salesSheet);
+      const { locked: sheetFields } = await sheetLockedFor(db, ctx.branch.id, ctx.date, salesSheet);
       const result = await saveDailyEntries(db, { branch: ctx.branch, date: ctx.date, user: req.user, input, sheetFields, keepMissing: true });
       if (Object.keys(result.errors).length) {
         return render(req, res, ctx, { status: 422, errors: result.errors, typed: input });
@@ -131,7 +132,7 @@ function dailyRoutes(db, { now, trackerStart, salesSheet }) {
       if (!(await tally.tallyOn(db, ctx.branch.code))) return fail(404, '+1 buttons aren’t switched on for this branch.');
       const blocked = editBlockReason(req.user, ctx.branch.id, ctx.date, { today: ctx.today, trackerStart: ctx.start });
       if (blocked) return fail(403, blocked);
-      const sheetFields = await sheetFieldsFor(db, ctx.branch.id, salesSheet);
+      const { locked: sheetFields } = await sheetLockedFor(db, ctx.branch.id, ctx.date, salesSheet);
       const r = await tally.addTally(db, { branch: ctx.branch, date: ctx.date, user: req.user, tap: tally.parseTap(req.body.tally), sheetFields });
       if (r.error) return fail(400, r.error);
       if (json) return res.json({ key: r.key, value: r.value });
