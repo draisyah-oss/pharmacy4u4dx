@@ -210,4 +210,16 @@ async function sheetFieldsFor(db, branchId, link) {
   return new Set(obj && obj.columns ? Object.keys(obj.columns) : []);
 }
 
-module.exports = { syncSalesSheet, syncSummaryTabs, createSalesSheetLink, sheetFieldsFor, linkedBranches, SUMMARY_TABS };
+// Change request #4 (14 Dec, approved by the CEO 10 Nov): a sales-sheet box is read-only on a day only
+// once the sheet has filled it (source = 'sheet'). Before that, staff can type it or tap +1 during the
+// day; at closing the sync writes the sheet's number over theirs (the sheet still wins).
+async function sheetLockedFor(db, branchId, date, link) {
+  const all = await sheetFieldsFor(db, branchId, link);
+  if (!all.size) return { all, locked: all };
+  const { rows } = await db.query(
+    "SELECT field_key FROM daily_entries WHERE branch_id = $1 AND entry_date = $2 AND source = 'sheet' AND field_key = ANY($3)",
+    [branchId, date, [...all]]);
+  return { all, locked: new Set(rows.map((r) => r.field_key)) };
+}
+
+module.exports = { syncSalesSheet, syncSummaryTabs, createSalesSheetLink, sheetFieldsFor, sheetLockedFor, linkedBranches, SUMMARY_TABS };
