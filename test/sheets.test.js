@@ -1,4 +1,4 @@
-// Sales sheet link: reading the real export of the 2026 Sales Dashboard, syncing into daily
+// Sales sheet link: reading the real export of the Sales Dashboard sheet, syncing into daily
 // entries, and how the Daily Entry screen treats numbers that come from the sheet.
 
 const test = require('node:test');
@@ -166,7 +166,7 @@ test('daily entry shows sheet numbers read-only and saving never overwrites them
   const html = await s.get('/daily?date=2026-10-13');
   assert.match(html, /Walk-in sales \(RM\) <span class="sheet-tag">Sales sheet<\/span>/);
   assert.match(html, /name="f\[walkin\]"[^>]*value="1042.3"[^>]*disabled/);
-  assert.match(html, /fill in from the 2026 Sales Dashboard/);
+  assert.match(html, /fill in from the Sales Dashboard sheet/);
   const csrf = html.match(/name="_csrf" value="([^"]+)"/)[1];
   // a browser doesn't send disabled boxes; even a forged value must be ignored
   const r = await s.post('/daily', { _csrf: csrf, date: '2026-10-13', 'f[walkin]': '1', 'f[two]': '20', 'f[pwp]': '3' });
