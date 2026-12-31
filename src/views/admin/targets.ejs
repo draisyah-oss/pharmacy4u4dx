@@ -14,7 +14,12 @@
     <div class="alert alert-bad" role="alert"><p>Nothing was saved – fix these first:</p><ul><% errors.forEach(function (e) { %><li><%= e %></li><% }) %></ul></div>
   <% } %>
 
+  <% if (data.years.length > 1) { %>
+    <p><% data.years.forEach(function (y) { %><a class="strip-pill<%= y === data.year ? ' is-current' : '' %>" href="/admin/targets?branch=<%= hq ? 'HQ' : encodeURIComponent(branch.code) %>&amp;year=<%= y %>"<%- y === data.year ? ' aria-current="page"' : '' %>><%= y %></a> <% }) %></p>
+  <% } %>
+
   <form method="post" action="/admin/targets" class="admin-form">
+    <input type="hidden" name="year" value="<%= data.year %>">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <input type="hidden" name="branch" value="<%= hq ? 'HQ' : branch.code %>">
 

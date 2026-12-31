@@ -24,8 +24,9 @@ async function ytdTargetsAt(db, asOf) {
   const out = {};
   for (const [code, t] of Object.entries(by)) {
     if (t.now === undefined) continue;
-    // Last month-end: its own YTD target, else this month-end's less this month's sales target.
-    const prev = t.prev ?? (m.endsWith('-01') ? 0 : t.month !== undefined ? t.now - t.month : null);
+    // January starts the year at 0 (not December's figure). Otherwise last month-end: its own YTD target,
+    // else this month-end's less this month's sales target.
+    const prev = m.endsWith('-01') ? 0 : t.prev ?? (t.month !== undefined ? t.now - t.month : null);
     out[code] = prev === null ? t.now : Math.round(prev + (t.now - prev) * share);
   }
   return out;

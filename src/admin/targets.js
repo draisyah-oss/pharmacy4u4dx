@@ -40,7 +40,7 @@ async function loadBranchTargets(db, branch) {
 }
 
 async function loadHqTargets(db) {
-  const months = (await db.query('SELECT DISTINCT month FROM hq_measure_targets ORDER BY 1')).rows.map((r) => r.month.trim());
+  const months = (await db.query('SELECT DISTINCT month FROM hq_measure_targets UNION SELECT DISTINCT month FROM company_month_targets ORDER BY 1')).rows.map((r) => r.month.trim());
   const measures = (await db.query('SELECT * FROM hq_measures ORDER BY active DESC, sort_order')).rows;
   const targets = (await db.query('SELECT * FROM hq_measure_targets')).rows;
   const company = Object.fromEntries((await db.query('SELECT month, total_sales_target FROM company_month_targets')).rows
