@@ -183,41 +183,12 @@ test('HQ input for Alia: only her own numbers, filled in from her daily ticks an
   assert.match((await b.get('/hq?week=2026-10-19')).html, /Last week: 2 of 3/);
 });
 
-test('company wiki checklist: 64 pages, Iman writes, Hanin approves, approvals feed the weekly wiki measures', async () => {
-  const pw = (u, v) => db.query('UPDATE users SET password_hash = $1 WHERE username = $2', [bcrypt.hashSync(v, 4), u]);
-  await pw('iman', 'iman-pass-1'); await pw('hanin', 'hanin-pass-1');
-  const n = (await db.query("SELECT count(*)::int AS n, count(*) FILTER (WHERE priority = 'P1')::int AS p1 FROM hq_wiki_items")).rows[0];
-  assert.deepEqual([n.n, n.p1], [64, 28]);
-  clock = new Date('2026-10-20T10:00:00+08:00');
+test('31 Dec: the wiki checklist is off – the page is gone for everyone, its pages stay in the database', async () => {
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM hq_wiki_items')).rows[0].n, 64);
+  await db.query("UPDATE users SET password_hash = $1 WHERE username = 'hanin'", [bcrypt.hashSync('hanin-pass-1', 4)]);
   const hanin = await login('password', 'hanin', 'hanin-pass-1');
-  const page = (await hanin.get('/hq/wiki')).html;
-  assert.match(page, /0 of 28/);
-  // 18 Oct: Iman owns every page and sends it to Hanin (Checking); only Hanin approves.
-  const sop = (await db.query("SELECT id FROM hq_wiki_items WHERE title = 'Opening the branch'")).rows[0].id;
-  const about = (await db.query("SELECT id FROM hq_wiki_items WHERE title = 'Vision, mission and values'")).rows[0].id;
-  const iman = await login('password', 'iman', 'iman-pass-1');
-  assert.match(decodeURIComponent((await iman.post(`/hq/wiki/${about}`, { status: 'Approved' })).location), /Hanin approves/, 'Iman can’t approve');
-  await iman.post(`/hq/wiki/${sop}`, { status: 'Checking', writer: 'Hafizah' });
-  await iman.post(`/hq/wiki/${about}`, { status: 'Checking' });
-  await hanin.post(`/hq/wiki/${sop}`, { status: 'Approved', writer: 'Hafizah' });
-  await hanin.post(`/hq/wiki/${about}`, { status: 'Approved' });
-  // Weekly measures are filled in from the checklist (app clock: approved this week)
-  const week = calc.weekStart('2026-10-20');
-  const { suggestions } = require('../../src/hq/suggest');
-  const hq = require('../../src/hq/data');
-  const user = (await db.query("SELECT * FROM users WHERE username = 'hanin'")).rows[0];
-  const rows = (await hq.loadHqWeek(db, { week, user })).filter((r) => r.canEdit);
-  const s = await suggestions(db, { week, rows, today: '2026-10-20' });
-  const m = rows.find((r) => r.code === 'wikisop');
-  assert.equal(s.get(m.id).value, 2, 'Hanin approved 2 pages this week');
-  assert.match((await hanin.get('/hq/wiki')).html, /2 of 28/);
-  // Daily tasks include the wiki task; the HQ scoreboard shows progress
-  const tasks = (await db.query("SELECT label FROM hq_daily_tasks t JOIN people p ON p.id = t.person_id WHERE p.name IN ('Iman', 'Hanin') AND t.label LIKE 'Company wiki%'")).rows;
-  assert.equal(tasks.length, 2);
-  assert.match((await hanin.get('/hq/scoreboard')).html, /Company wiki: <a href="\/hq\/wiki">2 of 28 must-have pages approved/);
-  // Branch staff can't open it
-  const staff = await login('pin', 'hazera', '1111');
-  assert.equal((await staff.get('/hq/wiki')).status, 403);
+  assert.equal((await hanin.get('/hq/wiki')).status, 410);
+  assert.doesNotMatch((await hanin.get('/hq/scoreboard')).html, /\/hq\/wiki/);
 });
 
 test('25 Oct: HQ delivers to Ampang – picked/on the way shown to the branch, branch accepts; Inventory can close it', async () => {

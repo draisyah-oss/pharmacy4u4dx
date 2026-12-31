@@ -1,0 +1,3 @@
+<%# One person and the team below them (nested list). Input: p %>
+<li><div class="org-p<%= p.reports_to ? '' : ' is-top' %>"><% if (p.unit) { %><span class="org-u"><%= p.unit %></span><% } %><b><%= p.name %></b><% if (p.title) { %><span><%= p.title %></span><% } %><% if (p.note) { %><small><%= p.note %></small><% } %></div>
+<% if (p.team.length) { %><ul><% p.team.forEach(function (x) { %><%- include('org-node', { p: x }) %><% }) %></ul><% } %></li>

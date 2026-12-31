@@ -94,7 +94,6 @@ function meetingRoutes(db, { now }) {
     const perBranch = Object.keys(A.BRANCHES).map((b) => ({ b, c: F.counts(all.filter((a) => a.branch === b), t) }));
     const total = F.counts(all, t);
     const focus = all.filter((a) => a.to_ceo);
-    const waiting = (await D.listMeetings(db, req.user, {})).filter((m) => m.status === 'draft');
     const view = ['overdue', 'ceo', 'blocked', 'soon'].includes(req.query.show) ? req.query.show : null;
     const shown = view ? all.filter((a) => (view === 'overdue' ? a.overdue : view === 'ceo' ? a.needs_ceo : view === 'blocked' ? a.status === 'bl' : a.due_soon)) : null;
     // What's new since the last "Mark all as seen", with filters by branch, person and group.
@@ -103,7 +102,7 @@ function meetingRoutes(db, { now }) {
     const ids = [...new Set(news.all.flatMap((i) => i.people))];
     const people = ids.length ? (await db.query(`SELECT u.id, COALESCE(p.name, u.display_name) AS name, u.is_super FROM users u LEFT JOIN people p ON p.id = u.person_id
       WHERE u.id = ANY($1::int[]) ORDER BY 2`, [ids])).rows.map((r) => ({ id: r.id, name: r.is_super && r.name === 'Admin' ? 'Dr Aisyah' : r.name })) : [];
-    res.render('meetings-ceo', base(req, { title: 'CEO overview', perGroup, perBranch, total, focus, waiting, view, shown, news, nf, people, groups }));
+    res.render('meetings-ceo', base(req, { title: 'CEO overview', perGroup, perBranch, total, focus, view, shown, news, nf, people, groups }));
   }));
 
   router.post('/meetings/ceo/seen', wrap(async (req, res) => {
@@ -302,8 +301,7 @@ function meetingRoutes(db, { now }) {
   router.post('/meetings/m/:id/minutes', wrap(async (req, res) => {
     const m = await meetingOr404(req, res); if (!m) return;
     const to = `/meetings/m/${m.id}?tab=minutes`;
-    if (D.locked(m)) return back(res, to, 'The minutes are approved – this meeting is locked.', 'err');
-    if (m.status === 'draft') return back(res, to, 'The minutes are already saved and waiting for Dr Aisyah’s approval.', 'err');
+    if (m.status !== 'planned') return back(res, to, 'The minutes are already saved.', 'err');
     const op = String(req.body.op || '');
     const ctx = await M.context(db, req.user, m, { now });
     if (op === 'claude' || op === 'manual') {
@@ -334,7 +332,7 @@ function meetingRoutes(db, { now }) {
     if (op === 'save') {
       const r = await M.save(db, req.user, m, req.body, { now });
       if (r.error) return res.redirect(`${to}&err=${encodeURIComponent(r.error)}${r.unresolved && r.unresolved.length ? `&unresolved=${r.unresolved.join(',')}` : ''}#review`);
-      return back(res, to, 'Minutes saved – waiting for Dr Aisyah’s approval.');
+      return back(res, to, 'Minutes saved.');
     }
     const d = M.normalise({ ...req.body, source: (m.draft && m.draft.source) || 'manual' }, ctx);
     if (op === 'add_dec') M.addRow(d, 'dec');
@@ -352,20 +350,6 @@ function meetingRoutes(db, { now }) {
     const m = await meetingOr404(req, res); if (!m) return;
     const r = await M.editText(db, req.user, m, req.body);
     back(res, `/meetings/m/${m.id}?tab=minutes`, r.error || 'Minutes corrected.', r.error ? 'err' : 'ok');
-  }));
-
-  router.post('/meetings/m/:id/approve', wrap(async (req, res) => {
-    const m = await meetingOr404(req, res); if (!m) return;
-    const r = await M.approve(db, req.user, m);
-    if (r.forbidden) return forbid(res, r.error);
-    back(res, `/meetings/m/${m.id}?tab=minutes`, r.error || 'Minutes approved. The meeting is locked.', r.error ? 'err' : 'ok');
-  }));
-
-  router.post('/meetings/m/:id/unlock', wrap(async (req, res) => {
-    const m = await meetingOr404(req, res); if (!m) return;
-    const r = await M.unlock(db, req.user, m);
-    if (r.forbidden) return forbid(res, r.error);
-    back(res, `/meetings/m/${m.id}?tab=minutes`, r.error || 'Unlocked – the minutes are a draft again.', r.error ? 'err' : 'ok');
   }));
 
   // ── My notes (private) ──

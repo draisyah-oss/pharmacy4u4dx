@@ -10,6 +10,7 @@ async function prepareDatabase(db, { log = console.log } = {}) {
   try { await require('./year2027').year2027Once(db, log); } catch (err) { console.error(`2027 plan not loaded: ${err.message}`); }
   // Same day: walk-in includes Grab from 2027 (after the 2027 plan, which sets the branch totals).
   try { await require('./walkin2027').walkinWithGrabOnce(db, log); } catch (err) { console.error(`Walk-in with Grab not set: ${err.message}`); }
+  try { await require('./company2027').companyPageOnce(db, log); } catch (err) { console.error(`Our company page not loaded: ${err.message}`); }
   return result;
 }
 

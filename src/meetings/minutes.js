@@ -1,6 +1,7 @@
 // Meetings module: minutes. Notes (or Claude's draft) → a draft the meeting reviews and edits →
-// Save minutes (decisions, new actions, follow-ups on existing actions, parked items; status
-// "Minutes draft") → only the CEO approves (status "Minutes approved", meeting locked).
+// Save minutes (decisions, new actions, follow-ups on existing actions, parked items). Saved = final: no
+// approval (31 Dec 2026, CEO). The status is stored as 'approved' and reads "Minutes saved"; anyone in the
+// group can still correct the summary, parked items and next meeting.
 // Items raised can be linked to a decision, an action or parked; an item left without an outcome
 // is simply carried to the next meeting (30 Nov 2026, CEO: "make the minutes clean and not complicated").
 //
@@ -96,8 +97,7 @@ function addRow(draft, kind, { today, defaultOwner = null } = {}) {
 
 // Save the reviewed minutes: everything in one transaction.
 async function save(db, user, meeting, body, { now }) {
-  if (D.locked(meeting)) return { error: 'The minutes are approved – this meeting is locked.' };
-  if (meeting.status === 'draft') return { error: 'The minutes are already saved and waiting for Dr Aisyah’s approval.' };
+  if (meeting.status !== 'planned') return { error: 'The minutes are already saved.' };
   const ctx = await context(db, user, meeting, { now });
   // Rows for existing actions arrive with action_id in the form; new "follow-up" rows pick one there.
   const draft = normalise(body, ctx);
@@ -161,7 +161,7 @@ async function save(db, user, meeting, body, { now }) {
         }
         await tx.query('UPDATE agenda_items SET outcome = $2, outcome_ref = $3, meeting_id = $4 WHERE id = $1', [it.id, outcome, ref, meeting.id]);
       }
-      await tx.query(`UPDATE meetings SET summary = $2, next_meeting = $3, parked = $4, minutes_updates = $5, status = 'draft', draft = NULL,
+      await tx.query(`UPDATE meetings SET summary = $2, next_meeting = $3, parked = $4, minutes_updates = $5, status = 'approved', approved_at = now(), draft = NULL,
         updated_at = now() WHERE id = $1`, [meeting.id, draft.summary || null, draft.next || null, JSON.stringify(parked), JSON.stringify(applied)]);
       await D.audit(tx, user, 'minutes', 'meetings', meeting.id, null, { decisions: Object.values(made.dec), actions: Object.values(made.act), followups: Object.values(made.upd), parked: parked.length, day: t });
       const n = (k, word) => { const c = Object.keys(made[k]).length; return c ? `${c} ${word}${c === 1 ? '' : 's'}` : null; };
@@ -174,26 +174,9 @@ async function save(db, user, meeting, body, { now }) {
   return { ok: true };
 }
 
-async function approve(db, user, meeting) {
-  if (!A.isCeo(user)) return { forbidden: true, error: 'Only Dr Aisyah approves minutes.' };
-  if (meeting.status !== 'draft') return { error: 'Save the minutes first.' };
-  await db.query("UPDATE meetings SET status = 'approved', approved_by = $2, approved_at = now(), updated_at = now() WHERE id = $1", [meeting.id, user.id]);
-  await D.audit(db, user, 'approve', 'meetings', meeting.id, { status: 'draft' }, { status: 'approved' });
-  await E.meetingEvent(db, user, meeting, 'approved');
-  return { ok: true };
-}
-
-async function unlock(db, user, meeting) {
-  if (!A.isCeo(user)) return { forbidden: true, error: 'Only Dr Aisyah can unlock approved minutes.' };
-  if (meeting.status !== 'approved') return { ok: true };
-  await db.query("UPDATE meetings SET status = 'draft', approved_by = NULL, approved_at = NULL, updated_at = now() WHERE id = $1", [meeting.id]);
-  await D.audit(db, user, 'unlock', 'meetings', meeting.id, { status: 'approved' }, { status: 'draft' });
-  return { ok: true };
-}
-
-// Saved minutes, unapproved: the summary, parked items and next meeting can still be corrected.
+// Saved minutes: the summary, parked items and next meeting can still be corrected (audited).
 async function editText(db, user, meeting, body) {
-  if (meeting.status !== 'draft') return { error: D.locked(meeting) ? 'The minutes are approved – this meeting is locked.' : 'Save the minutes first.' };
+  if (meeting.status === 'planned') return { error: 'Save the minutes first.' };
   const summary = D.clean(body.summary, { max: 2000, label: 'Summary' }); if (summary.error) return summary;
   const next = D.clean(body.next, { max: 200, label: 'Next meeting' }); if (next.error) return next;
   const parked = String(body.parked || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 30);
@@ -203,4 +186,4 @@ async function editText(db, user, meeting, body) {
   return { ok: true };
 }
 
-module.exports = { blankDraft, normalise, unresolved, context, storeDraft, addRow, save, approve, unlock, editText, keys, kept };
+module.exports = { blankDraft, normalise, unresolved, context, storeDraft, addRow, save, editText, keys, kept };

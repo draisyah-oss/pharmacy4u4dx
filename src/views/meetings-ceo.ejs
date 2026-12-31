@@ -37,11 +37,6 @@
     <% }) %>
   </ul>
 </section>
-<% if (waiting.length) { %>
-<section class="oo-card"><h2>Minutes waiting for your approval</h2>
-  <div class="mt-list"><% waiting.forEach(function (m) { %><%- include('partials/mt-meeting', { m: m }) %><% }) %></div>
-</section>
-<% } %>
 <section class="oo-card"><h2>Per group</h2>
   <div class="table-wrap"><table class="mt-table">
     <thead><tr><th scope="col">Group</th><th scope="col">Open</th><th scope="col">Overdue</th><th scope="col">Waiting for decision</th><th scope="col">Blocked</th><th scope="col">Due this week</th></tr></thead>

@@ -208,7 +208,7 @@ test('meeting: agenda order, updates sync “help needed” into items, who can 
   assert.equal((await alia.post(`/meetings/m/${mid}/update/delete`, { user: String(uid.hafizah) })).status, 403);
 });
 
-test('minutes (manual): an item with no outcome goes to the next meeting; save creates decisions/actions/follow-ups; only the CEO approves; then locked', async () => {
+test('minutes (manual): an item with no outcome goes to the next meeting; save creates decisions/actions/follow-ups; saved = final, no approval', async () => {
   const ceo = await login('admin');
   let r = await ceo.post('/meetings/g/council/meetings', { date: '2026-11-09', time: '11:00' });
   const mid = Number(r.location.match(/\/meetings\/m\/(\d+)/)[1]);
@@ -231,9 +231,10 @@ test('minutes (manual): an item with no outcome goes to the next meeting; save c
     [`out[i${items[0].id}]`]: 'dec:k0', next: 'Mon 16 Nov 11am',
   };
   r = await hanin.post(`/meetings/m/${mid}/minutes`, form);
-  assert.match(decodeURIComponent(r.location), /waiting for Dr Aisyah/);
+  assert.match(decodeURIComponent(r.location), /Minutes saved/);
   const m = await one('SELECT * FROM meetings WHERE id = $1', [mid]);
-  assert.equal(m.status, 'draft');
+  assert.equal(m.status, 'approved', 'saved minutes are final (31 Dec: no approval)');
+  assert.equal(m.approved_by, null);
   assert.deepEqual(m.parked, []);
   assert.equal((await one('SELECT count(*)::int AS n FROM decisions WHERE meeting_id = $1', [mid])).n, 1);
   const act = await one('SELECT * FROM actions WHERE source_meeting_id = $1', [mid]);
@@ -244,10 +245,11 @@ test('minutes (manual): an item with no outcome goes to the next meeting; save c
   assert.equal(carried.outcome, null, 'no outcome → waits for the next meeting');
   assert.equal(carried.meeting_id, null);
 
-  // Only the CEO approves.
-  assert.equal((await hanin.post(`/meetings/m/${mid}/approve`, {})).status, 403);
-  assert.equal((await ceo.post(`/meetings/m/${mid}/approve`, {})).status, 302);
-  assert.equal((await one('SELECT status FROM meetings WHERE id = $1', [mid])).status, 'approved');
+  // No approval step any more; the summary can still be corrected by the group.
+  assert.equal((await ceo.post(`/meetings/m/${mid}/approve`, {})).status, 404);
+  assert.doesNotMatch((await ceo.get(`/meetings/m/${mid}?tab=minutes`)).html, /Approve minutes|waiting for Dr Aisyah/);
+  await hanin.post(`/meetings/m/${mid}/text`, { summary: 'Roster agreed.', parked: '', next: '' });
+  assert.equal((await one('SELECT summary FROM meetings WHERE id = $1', [mid])).summary, 'Roster agreed.');
   // Locked: no updates, items or minutes.
   r = await hanin.post(`/meetings/m/${mid}/update`, { win: 'late win' });
   assert.match(decodeURIComponent(r.location), /locked/);
@@ -257,10 +259,6 @@ test('minutes (manual): an item with no outcome goes to the next meeting; save c
   const log = await hanin.get('/meetings/decisions?q=roster');
   assert.match(log.html, /Ampang roster/);
   assert.match(log.html, new RegExp(`/meetings/m/${mid}`));
-  // The CEO can unlock.
-  assert.equal((await hanin.post(`/meetings/m/${mid}/unlock`, {})).status, 403);
-  await ceo.post(`/meetings/m/${mid}/unlock`, {});
-  assert.equal((await one('SELECT status FROM meetings WHERE id = $1', [mid])).status, 'draft');
 });
 
 test('minutes (Claude): the draft is checked – unknown actions dropped, owners must be members, items mapped to outcomes', async () => {
@@ -351,14 +349,14 @@ test('CEO overview, WhatsApp reminder, Needs you, and the CEO edits groups', asy
   assert.match(rem.html, /Alia/);
   assert.match(rem.html, /peringatan/);
 
-  // Needs you: Alia's overdue action, and the CEO's minutes to approve.
+  // Needs you: Alia's overdue action, and no minutes to approve for the CEO.
   const { buildNeeds } = require('../../src/lib/needs');
   const aliaUser = await one("SELECT * FROM users WHERE username = 'alia'");
   const nd = await buildNeeds(db, aliaUser, { at: clock });
   assert.ok(nd.items.some((i) => i.title === 'My meeting actions overdue' && i.href === '/meetings/mine') || nd.more > 0);
   const ceoUser = await one("SELECT * FROM users WHERE username = 'admin'");
   const cn = await buildNeeds(db, ceoUser, { at: clock });
-  assert.ok(cn.items.some((i) => i.title === 'Minutes to approve') || cn.more > 0);
+  assert.ok(!cn.items.some((i) => /Minutes to approve/.test(i.title)));
 
   // Only the CEO edits groups. Adding Iman to the Council lets her open it.
   const hanin = await login('hanin');

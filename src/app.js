@@ -178,14 +178,8 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
     } catch (err) { next(err); }
   });
 
-  // 31 Dec 2026 (change request 2): the year's WIGs – company, branches, departments.
-  app.get('/wigs', async (req, res, next) => {
-    try {
-      const today = calc.todayInMalaysia(now());
-      const year = Math.max(2027, Number(today.slice(0, 4)));
-      res.render('wigs', { title: `${year} WIGs`, year, fmt, wigs: await require('./wig/year').loadWigs(db, { year, today }) });
-    } catch (err) { next(err); }
-  });
+  // 31 Dec 2026 (CEO): Our company – WIGs, lead measures and org chart on one page.
+  app.use(require('./company/routes').companyRoutes(db, { now, fmt }));
 
   // 31 Dec 2026 (change request 15): the marketing plan.
   app.use(require('./marketing/routes').marketingRoutes(db, { now, fmt }));

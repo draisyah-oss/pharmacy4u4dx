@@ -21,7 +21,7 @@ const APP_BRANCH = { WM: 'WM', BR: 'BR', JH: 'JH', BGI: 'Bangi', AMP: 'Ampang' }
 const STATUS = { ns: 'Not started', ip: 'In progress', bl: 'Blocked', dn: 'Done' };
 const PRIORITY = ['High', 'Normal', 'Low'];
 const NEEDS = { decision: 'Decision', update: 'Update', discuss: 'Discuss' };
-const MEETING_STATUS = { planned: 'Planned', draft: 'Minutes draft', approved: 'Minutes approved' };
+const MEETING_STATUS = { planned: 'Planned', draft: 'Minutes saved', approved: 'Minutes saved' };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const isCeo = (user) => Boolean(user && user.role === 'admin' && user.is_super);

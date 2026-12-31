@@ -48,15 +48,6 @@ async function forHqPerson(db, user, today, add) {
   if (lastLeft) add('late', lastLeft, 'Last week’s check-in not done', 'tick it now', `/hq/today?week=${prevWeek}`);
   const n = await left(week);
   if (n) add(dow(today) === 5 ? 'today' : dow(today) === 6 || dow(today) === 0 ? 'late' : 'todo', n, 'Weekly check-in', 'tick by Friday', '/hq/today');
-  // Wiki: pages waiting for the approver; the owner's pages past their date.
-  const approver = (await db.query(`SELECT p.id FROM people p JOIN app_settings s ON s.key = 'wiki_approver'
-    WHERE p.branch_id IS NULL AND p.active AND to_jsonb(p.name)::text = s.value`)).rows[0];
-  if (approver && approver.id === pid) {
-    const n = await one(db, "SELECT count(*) AS n FROM hq_wiki_items WHERE status = 'Checking'", []);
-    if (n) add('today', n, 'Wiki pages waiting for your approval', 'sent by Iman', '/hq/wiki?show=open');
-  }
-  const wikiLate = await one(db, "SELECT count(*) AS n FROM hq_wiki_items WHERE person_id = $1 AND status <> 'Approved' AND due_date < $2", [pid, today]);
-  if (wikiLate) add('late', wikiLate, 'Wiki pages past their date', 'your checklist pages', '/hq/wiki?show=mine');
   await forSteps(db, user, today, add);
 }
 
@@ -202,10 +193,6 @@ async function forMeetings(db, user, today, add) {
     WHERE g.active AND m.held_on = $2 AND m.status = 'planned'
       AND NOT EXISTS (SELECT 1 FROM meeting_updates u WHERE u.meeting_id = m.id AND u.user_id = $1)`, [user.id, today])).rows;
   if (todayMtgs.length) add('today', todayMtgs.length, 'Meeting update to send', todayMtgs.map((m) => m.name).join(' · '), `/meetings/m/${todayMtgs[0].id}?tab=updates`);
-  if (user.role === 'admin' && user.is_super) {
-    const n = await one(db, "SELECT count(*) AS n FROM meetings WHERE status = 'draft'", []);
-    if (n) add('today', n, 'Minutes to approve', 'saved by the meeting, waiting for you', '/meetings/ceo');
-  }
 }
 
 async function buildNeeds(db, user, { at }) {

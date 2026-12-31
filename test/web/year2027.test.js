@@ -74,8 +74,9 @@ test('pages in 2027: WIGs, scoreboards, daily entry, sales, HQ, month, group', a
   for (const b of (await db.query('SELECT id FROM branches WHERE active')).rows) for (const [k, v] of [['walkin', 1000], ['tx', 40]]) {
     await db.query("INSERT INTO daily_entries (branch_id, entry_date, field_key, value, source) VALUES ($1, '2027-01-01', $2, $3, 'app')", [b.id, k, v]);
   }
-  const w = await hit('/wigs');
-  assert.equal(w.status, 200); assert.match(w.text, /Tier A lines out of stock/); assert.match(w.text, /No data yet/);
+  assert.match((await hit('/wigs')).location, /^\/company/);
+  const w = await hit('/company');
+  assert.equal(w.status, 200); assert.match(w.text, /Tier A lines out of stock/); assert.match(w.text, /this month so far/);
   for (const c of ['WM', 'BR', 'JH', 'Bangi', 'Ampang']) {
     const s = await hit(`/scoreboard?branch=${c}`);
     assert.equal(s.status, 200, c); assert.match(s.text, /October 2027|July 2027/); assert.match(s.text, /Supporting numbers/);
@@ -125,4 +126,26 @@ test('Marketing plan: goal, 12 months, Not set; admin edits, staff only read, Af
   assert.equal((await hit('/marketing/2027-06', { method: 'POST', form: { ...form, _csrf: csrf(home.text) } })).status, 403);
   jar.clear(); await hit('/login/password', { method: 'POST', form: { username: 'afifah', password: 'manager-pass-1' } });
   assert.match((await hit('/marketing')).text, /Edit January/);
+});
+
+test('Our company: WIGs, leads and org chart for everyone; admin edits the chart; the hidden DDA check never shows', async () => {
+  jar.clear(); await hit('/login/pin', { method: 'POST', form: { username: 'yaya', pin: '2468' } });
+  const p = await hit('/company');
+  assert.equal(p.status, 200);
+  for (const re of [/RM296,000/, /POCT package done/, /24 a week/, /Not set/, /Chief of Staff/, /Aqilah \(Finance\)/, /Org chart/]) assert.match(p.text, re);
+  assert.doesNotMatch(p.text, /DDA|Fariz|Azwani|Arinah|Edit the org chart/);
+  for (const c of ['WM', 'JH', 'BR', 'Bangi', 'Ampang']) assert.equal((await db.query("SELECT count(*)::int AS n FROM plan_leads l JOIN branches b ON b.id = l.branch_id WHERE b.code = $1", [c])).rows[0].n, 2, c);
+  const token = csrf((await hit('/daily')).text);
+  assert.equal((await hit('/company/people', { method: 'POST', form: { _csrf: token, name: 'X' } })).status, 403);
+  jar.clear(); await hit('/login/password', { method: 'POST', form: { username: 'admin', password: 'admin-pass-1' } });
+  const a = await hit('/company'); const t = csrf(a.text);
+  const id = async (n) => (await db.query('SELECT id FROM org_chart WHERE name = $1', [n])).rows[0].id;
+  const iman = await id('Iman'); const hanin = await id('Hanin');
+  assert.match((await hit('/company/people', { method: 'POST', form: { _csrf: t, id: hanin, name: 'Hanin', title: 'Chief of Staff', reports_to: iman } })).location, /err=/, 'no loops');
+  assert.match((await hit('/company/people', { method: 'POST', form: { _csrf: t, id: hanin, op: 'remove' } })).location, /err=/, 'team first');
+  assert.match((await hit('/company/people', { method: 'POST', form: { _csrf: t, id: iman, name: 'Iman', title: 'HR Lead', reports_to: hanin } })).location, /ok=/);
+  assert.match((await hit('/company')).text, /HR Lead/);
+  assert.match((await hit('/company/people', { method: 'POST', form: { _csrf: t, id: iman, op: 'remove' } })).location, /ok=/);
+  assert.equal((await db.query('SELECT active FROM org_chart WHERE id = $1', [iman])).rows[0].active, false);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM hq_daily_tasks WHERE active AND label LIKE 'Company wiki:%'")).rows[0].n, 0);
 });

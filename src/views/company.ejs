@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+<%- include('partials/topbar') %>
+<%- include('partials/nav', { navActive: 'company' }) %>
+<%
+  const num = function (l) { return l.number === null ? 'Not set' : fmt.number(l.number, 0) + ' a ' + l.every; };
+  const wigParts = [['company', 'Company'], ['branch', 'Branches'], ['department', 'Departments']];
+%>
+<main class="page co">
+  <% if (ok) { %><p class="alert alert-good"><%= ok %></p><% } %>
+  <% if (err) { %><p class="alert alert-bad"><%= err %></p><% } %>
+  <h1>Our company <%= year %></h1>
+  <nav class="co-jump" aria-label="On this page"><a href="#wigs">Our WIGs</a><a href="#leads">Lead measures</a><a href="#org">Org chart</a></nav>
+
+  <h2 id="wigs">Our WIGs</h2>
+  <p class="muted">Where we start, where we want to be, and by when.</p>
+  <% wigParts.forEach(function (p) { const list = wigs.filter(function (w) { return w.scope === p[0]; }); if (!list.length) return; %>
+    <h3><%= p[1] %></h3>
+    <ul class="co-wigs">
+      <% list.forEach(function (w) { %>
+        <li><b><%= w.branch_code ? w.branch_code + ': ' : '' %><%= w.name %></b>
+          <span class="co-goal"><%= w.goal_from ? w.goal_from + ' to ' : '' %><%= w.goal_to || 'Not set' %></span>
+          <small><%= w.by_when %> · <%= w.owner %><% if (w.now !== undefined) { %> · this month so far <%= fmt.money(w.now) %><% } %></small></li>
+      <% }) %>
+    </ul>
+  <% }) %>
+  <% if (!wigs.length) { %><p>No WIGs set for <%= year %>.</p><% } %>
+
+  <h2 id="leads">Lead measures</h2>
+  <p class="muted">What each team does to reach its WIG.<%= started ? '' : ' They start on Monday 4 January.' %> “Not set” means the number is still to be agreed.</p>
+  <% [[true, 'Branches'], [false, 'Departments']].forEach(function (g) { %>
+    <h3><%= g[1] %></h3>
+    <div class="co-leads">
+      <% teams.filter(function (t) { return t.branch === g[0]; }).forEach(function (t) { %>
+        <section class="co-card"><h4><%= t.name %></h4>
+          <ul><% t.leads.forEach(function (l) { %><li><span><%= l.name %><% if (l.note) { %> <small class="muted">(<%= l.note %>)</small><% } %></span><b class="<%= l.number === null ? 'muted' : '' %>"><%= num(l) %></b></li><% }) %></ul>
+        </section>
+      <% }) %>
+    </div>
+  <% }) %>
+
+  <h2 id="org">Org chart</h2>
+  <ul class="org"><% tops.forEach(function (p) { %><%- include('partials/org-node', { p: p }) %><% }) %></ul>
+  <% if (editor) { %>
+  <details class="co-card co-edit"><summary>Edit the org chart</summary>
+    <% people.concat([{ id: '', name: '', title: '', note: '', reports_to: null }]).forEach(function (p) { %>
+      <form method="post" action="/company/people">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="id" value="<%= p.id %>">
+        <% if (!p.id) { %><h4>Add a person</h4><% } %>
+        <label>Name<input name="name" required maxlength="120" value="<%= p.name %>"></label>
+        <label>Job title<input name="title" maxlength="120" value="<%= p.title || '' %>"></label>
+        <label>Note<input name="note" maxlength="120" value="<%= p.note || '' %>"></label>
+        <label>Reports to<select name="reports_to"><option value="">Nobody (top of the chart)</option><% people.forEach(function (x) { if (x.id === p.id) return; %><option value="<%= x.id %>"<%= x.id === p.reports_to ? ' selected' : '' %>><%= x.name %></option><% }) %></select></label>
+        <div class="co-btns"><button type="submit" class="button small"><%= p.id ? 'Save' : 'Add' %></button><% if (p.id) { %><button type="submit" name="op" value="remove" class="link-button" formnovalidate>Take off the chart</button><% } %></div>
+      </form>
+    <% }) %>
+  </details>
+  <% } %>
+</main>
+</body>
+</html>

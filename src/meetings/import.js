@@ -57,7 +57,7 @@ async function importExport(db, data, { log = () => {} } = {}) {
       const held = day(m.date); if (!held) { summary.skipped.push(`${ik}: no date`); continue; }
       await row('meeting', m.id, async (tx) => {
         const mi = m.minutes || {};
-        const status = m.status === 'approved' ? 'approved' : m.status === 'draft' ? 'draft' : 'planned';
+        const status = m.status === 'approved' || m.status === 'draft' ? 'approved' : 'planned';
         const id = (await tx.query(`INSERT INTO meetings (group_id, title, held_on, start_time, status, raw_notes, summary, parked, next_meeting, created_by, import_key)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
         [g.id, m.title || null, held, m.time || null, status, m.notes || null, mi.summary || null, JSON.stringify(mi.parked || []), mi.next || null, ceo, ik])).rows[0].id;

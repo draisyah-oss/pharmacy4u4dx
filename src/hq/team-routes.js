@@ -4,7 +4,6 @@ const express = require('express');
 const calc = require('../calc');
 const fmt = require('../scoreboard/format');
 const team = require('./team');
-const wikilist = require('./wikilist');
 const wig = require('../wig/data');
 const { dateStrip } = require('../daily/rules');
 const { isRealDate } = require('../lib/dates');
@@ -166,34 +165,8 @@ function hqTeamRoutes(db, { now, trackerStart }) {
 
   // ─────────────── Projects ───────────────
 
-  // ─────────────── Company wiki checklist ───────────────
-  router.get('/hq/wiki', async (req, res, next) => {
-    try {
-      if (req.user.role !== 'hq' && req.user.role !== 'admin') return deny(res);
-      const today = calc.todayInMalaysia(now());
-      const items = await wikilist.load(db, { today });
-      const show = ['mine', 'open', 'all'].includes(req.query.show) ? req.query.show : 'all';
-      const visible = items.filter((it) => show === 'all' || (show === 'mine' ? it.person_id === req.user.person_id : it.status !== 'Approved'));
-      const approver = await wikilist.approverId(db);
-      for (const it of visible) it.canChange = wikilist.canChange(req.user, it, approver);
-      res.render('hq-wiki', {
-        title: 'Company wiki checklist', summary: wikilist.summarise(items), sum2: wikilist.summarise(visible), items: visible, show,
-        statuses: wikilist.STATUSES, today, fmt, ...flash(req),
-        canApprove: req.user.role === 'admin' || wikilist.isApprover(req.user, approver),
-      });
-    } catch (err) { next(err); }
-  });
-
-  router.post('/hq/wiki/:id', async (req, res, next) => {
-    try {
-      if (req.user.role !== 'hq' && req.user.role !== 'admin') return deny(res);
-      if (!/^\d{1,9}$/.test(req.params.id)) return deny(res);
-      const r = await wikilist.update(db, req.user, Number(req.params.id), req.body, { at: now() });
-      const back = `/hq/wiki${req.body.show ? `?show=${encodeURIComponent(req.body.show)}&` : '?'}`;
-      if (r.error) return res.redirect(`${back}err=${encodeURIComponent(r.error)}`);
-      res.redirect(`${back}ok=${encodeURIComponent(r.saved ? `${r.item.title}: ${r.status}.` : 'No change.')}#w-${req.params.id}`);
-    } catch (err) { next(err); }
-  });
+  // 31 Dec 2026 (CEO): the company wiki checklist is off. Its pages stay in hq_wiki_items; old links land here.
+  router.all(['/hq/wiki', '/hq/wiki/:id'], (req, res) => res.status(410).render('message', { title: 'Wiki checklist', message: 'The wiki checklist is no longer part of 4DX.' }));
 
   router.get('/hq/projects', async (req, res, next) => {
     try {
@@ -208,31 +181,8 @@ function hqTeamRoutes(db, { now, trackerStart }) {
         if (!g) groups.push(g = { project: p.project, rows: [] });
         g.rows.push({ ...p, state: team.projectState(p, today), canEdit: team.canEditProject(req.user, p) });
       }
-      // 19 Oct: "Company wiki" follows the wiki checklist – one line per checklist heading, status
-      // worked out from its pages, so the whole HQ team sees what's moving. Replaces typed milestones.
-      const wikiAt = groups.findIndex((g) => g.project === 'Company wiki');
+      const wikiAt = groups.findIndex((g) => g.project === 'Company wiki'); // off since 31 Dec 2026
       if (wikiAt >= 0) groups.splice(wikiAt, 1);
-      const sum = wikilist.summarise(await wikilist.load(db, { today }));
-      if (sum.areas.length) {
-        const canOpenWiki = req.user.role === 'admin' || req.user.role === 'hq';
-        const rows = sum.areas.map((a, i) => {
-          const open = a.items.filter((it) => it.status !== 'Approved');
-          const late = open.filter((it) => it.overdue).length;
-          const started = a.items.some((it) => it.status !== 'Not started');
-          const status = !open.length ? 'Done' : started ? 'In progress' : 'Not started';
-          const dues = open.map((it) => it.due_date).filter(Boolean).sort();
-          return {
-            auto: true, milestone: a.area, status, state: !open.length ? 'done' : late ? 'overdue' : 'open',
-            approved: a.approved, total: a.total, late,
-            checking: a.items.filter((it) => it.status === 'Checking').length,
-            drafting: a.items.filter((it) => it.status === 'Drafting').length,
-            nextDue: dues[0] || null, owner: a.owner === 'Iman' ? 'Iman writes · Hanin approves' : a.owner,
-            href: canOpenWiki ? `/hq/wiki#hw-a${i}` : null,
-          };
-        });
-        groups.splice(wikiAt >= 0 ? wikiAt : groups.length, 0, { project: 'Company wiki', auto: true, rows,
-          summary: `${sum.p1.approved} of ${sum.p1.total} must-have pages approved (by 15 Nov) · ${sum.all.approved} of ${sum.all.total} in all` });
-      }
       res.render('hq-projects', {
         title: 'Projects', groups, today, statuses: team.PROJECT_STATUSES, fmt,
         canAdd: req.user.role === 'admin' || req.user.role === 'hq', staff: req.user.role === 'hq_staff', ...flash(req),

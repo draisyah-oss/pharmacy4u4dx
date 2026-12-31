@@ -42,3 +42,30 @@
 .mk-month form { display: grid; gap: 10px; }
 .mk-month label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
 .mk-month textarea, .mk-month label input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px; border: 2px solid var(--line); border-radius: 8px; font: 400 1rem var(--font); }
+/* Our company page: WIGs, leads, org chart. */
+.co h2 { margin-top: 28px; scroll-margin-top: 70px; }
+.co-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.co-jump a { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; font-weight: 700; text-decoration: none; color: var(--brand, #004aad); }
+.co ul { list-style: none; margin: 0; padding: 0; }
+.co-wigs { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.co-wigs li, .co-card { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.co-wigs li { display: grid; gap: 2px; align-content: start; }
+.co-goal { font-size: 1.15rem; font-weight: 700; color: var(--brand, #004aad); }
+.co small { color: var(--ink-soft); font-size: .88rem; }
+.co-leads { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.co-card h4 { margin: 0 0 6px; font-size: 1.05rem; }
+.co-card li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.co-card li b { white-space: nowrap; }
+.org ul { margin: 8px 0 0 14px; padding-left: 14px; border-left: 2px solid var(--line); }
+.org li { margin-top: 8px; }
+.org-p { display: inline-grid; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; min-width: 190px; max-width: 100%; box-sizing: border-box; }
+.org-p.is-top { background: var(--brand, #004aad); color: #fff; border-color: transparent; }
+.org-p.is-top small { color: #dbe7fb; }
+.org-u { font-size: .8rem; font-weight: 700; color: var(--brand, #004aad); }
+.co-edit { margin-top: 18px; }
+.co-edit summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--brand, #004aad); }
+.co-edit form { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; padding: 12px 0; border-top: 1px solid var(--line); }
+.co-edit form h4 { grid-column: 1 / -1; }
+.co-edit label { display: grid; gap: 4px; font-weight: 700; font-size: .85rem; }
+.co-edit input:not([type=hidden]), .co-edit select { width: 100%; box-sizing: border-box; min-height: 42px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 8px; font: 400 1rem var(--font); }
+.co-btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

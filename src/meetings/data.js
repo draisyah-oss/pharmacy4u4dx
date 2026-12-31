@@ -279,7 +279,7 @@ async function loadMeeting(db, user, id) {
   return m;
 }
 
-const locked = (m) => m.status === 'approved';
+const locked = (m) => m.status === 'approved'; // minutes saved (no approval step since 31 Dec 2026)
 
 async function createMeeting(db, user, group, body, { now }) {
   const held = dateOrNull(body.date) || today(now);
@@ -342,7 +342,7 @@ async function openItemsForGroup(db, groupId) {
 }
 
 async function addItem(db, user, group, body, { meeting = null, source = 'manual', sourceId = null, tx: q = null } = {}) {
-  if (meeting && locked(meeting)) return { error: 'The minutes are approved – this meeting is locked.' };
+  if (meeting && locked(meeting)) return { error: 'The minutes are saved – this meeting is locked.' };
   const text = clean(body.text, { max: 500, label: 'Item', required: true });
   if (text.error) return text;
   const need = oneOf(body.need, Object.keys(A.NEEDS), 'discuss');
@@ -363,7 +363,7 @@ async function removeItem(db, user, id) {
   const it = (await db.query('SELECT i.*, m.status AS meeting_status FROM agenda_items i LEFT JOIN meetings m ON m.id = i.meeting_id WHERE i.id = $1 AND i.removed_at IS NULL', [Number(id) || 0])).rows[0];
   if (!it || !(await A.canSeeGroup(db, user, it.group_id))) return { notFound: true };
   if (it.raised_by !== user.id && !A.isCeo(user)) return { forbidden: true, error: 'Only the person who raised it, or Dr Aisyah, can remove it.' };
-  if (it.meeting_status === 'approved') return { error: 'The minutes are approved – this meeting is locked.' };
+  if (it.meeting_status === 'approved') return { error: 'The minutes are saved – this meeting is locked.' };
   if (it.source === 'update') return { error: 'This item comes from a meeting update – clear “help needed” in that update instead.' };
   await db.transaction(async (tx) => {
     await tx.query('UPDATE agenda_items SET removed_at = now() WHERE id = $1', [it.id]);
@@ -384,7 +384,7 @@ async function updatesFor(db, meeting) {
 // Save my update (attendees of the meeting, or the CEO). "Help needed" becomes an item to discuss,
 // kept in sync: changed → item text changes; cleared → item removed.
 async function saveUpdate(db, user, meeting, body) {
-  if (locked(meeting)) return { error: 'The minutes are approved – updates are locked.' };
+  if (locked(meeting)) return { error: 'The minutes are saved – updates are locked.' };
   const isAttendee = meeting.attendee_list.some((a) => a.id === user.id);
   if (!isAttendee && !A.isCeo(user)) return { forbidden: true, error: 'Only people in this meeting send an update.' };
   const f = {};
@@ -419,7 +419,7 @@ async function syncHelpItem(tx, actor, meeting, ownerId, help) {
 
 // Delete an update: the owner, or the CEO (anyone's).
 async function deleteUpdate(db, user, meeting, ownerId) {
-  if (locked(meeting)) return { error: 'The minutes are approved – updates are locked.' };
+  if (locked(meeting)) return { error: 'The minutes are saved – updates are locked.' };
   const uid = Number(ownerId) || 0;
   if (uid !== user.id && !A.isCeo(user)) return { forbidden: true, error: 'You can only delete your own update.' };
   const old = (await db.query('SELECT * FROM meeting_updates WHERE meeting_id = $1 AND user_id = $2', [meeting.id, uid])).rows[0];

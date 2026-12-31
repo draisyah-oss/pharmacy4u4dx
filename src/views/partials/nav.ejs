@@ -22,19 +22,18 @@
        ['oosactivity', '/oos/activity', 'Activity log', 'oos seen question reply follow up whatsapp'],
        ['oosproducts', '/oos/products', 'Product list (Dynamod)', 'masterlist dynamod stock id barcode upload cost price margin']]]]
        : [];
-     // Change request #6 (14 Dec, CEO): the Projects menu is gone; the Wiki checklist moved under HQ.
-     const wikiItem = ['hqwiki', '/hq/wiki', 'Wiki checklist', 'company wiki sop jd policy'];
+     // Change request #6 (14 Dec, CEO): the Projects menu is gone. 31 Dec (CEO): the Wiki checklist too.
      if (role === 'branch_staff') {
        quick = [['daily', '/daily', 'Daily entry'], ['myweek', '/my-week', 'My week']];
        groups = [['Branch', [['daily', '/daily', 'Daily entry', 'log today'], ['scoreboard', '/scoreboard', 'Scoreboard', 'week lead'], ['myweek', '/my-week', 'My week', 'commitment wig'],
-         ['oos', '/oos', 'Out of stock', 'oos report restock'], ['month', '/month', 'Month scoreboard', 'monthly summary']]], ['Company', [['wigs', '/wigs', '2027 WIGs', 'goals year company department'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['group', '/group', 'Group scoreboard', 'branches']]]];
+         ['oos', '/oos', 'Out of stock', 'oos report restock'], ['month', '/month', 'Month scoreboard', 'monthly summary']]], ['Company', [['company', '/company', 'Our company', 'wig wigs goals lead measures org chart who reports department 2027'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['group', '/group', 'Group scoreboard', 'branches']]]];
      } else if (role === 'hq_staff') {
        quick = [['hqtoday', '/hq/today', 'My week'], ['hqcommit', '/hq', 'HQ WIG']];
        groups = [
          ['My work', [['hqtoday', '/hq/today', 'Weekly check-in', 'tasks weekly my week day'],
            ['hqcommit', '/hq', 'HQ WIG session', 'my kpis input numbers weekly commitments focus monday']]],
          ...inventory,
-         ['Scoreboards', [['wigs', '/wigs', '2027 WIGs', 'goals year company department'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi'], ['group', '/group', 'Group scoreboard', 'branches company'],
+         ['Scoreboards', [['company', '/company', 'Our company', 'wig wigs goals lead measures org chart who reports department 2027'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi'], ['group', '/group', 'Group scoreboard', 'branches company'],
            ['sales', '/sales', 'Sales', 'ytd daily year b2b grab zakat'], ['oosboard', '/oos/scoreboard', 'Out-of-stock scoreboard', 'oos restock']]],
        ];
      } else {
@@ -46,14 +45,14 @@
            ['weekly', '/weekly' + bq, 'Weekly update to HQ', 'monday check-in stock zakat'], ['commitments', '/commitments' + bq, 'Branch WIG session', 'tuesday weekly commitments'],
            ...(role === 'branch_manager' ? [['myweek', '/my-week', 'My week', 'my commitment']] : []),
            ['branchmeasures', '/branch/measures' + bq, 'Branch measures', 'measures targets activity lead change edit approve']]],
-         ['Company', [['wigs', '/wigs', '2027 WIGs', 'goals year company department'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['group', '/group', 'Group scoreboard', 'branches'], ['sales', '/sales', 'Sales', 'ytd daily year b2b grab zakat'],
+         ['Company', [['company', '/company', 'Our company', 'wig wigs goals lead measures org chart who reports department 2027'], ['marketing', '/marketing', 'Marketing plan', 'campaign calendar posts google reviews ramadan'], ['group', '/group', 'Group scoreboard', 'branches'], ['sales', '/sales', 'Sales', 'ytd daily year b2b grab zakat'],
            ['oosboard', '/oos/scoreboard', 'Out-of-stock scoreboard', 'oos restock']]],
        ];
        if (many) {
          groups.push(['HQ', [['hqtoday', '/hq/today', 'HQ weekly check-in', 'tasks weekly day'],
            ['hqcommit', '/hq', 'HQ WIG session', 'hq input kpi numbers b2b weekly commitments focus monday 10am'],
            ['hqupdate', '/hq/update', 'Weekly Branch Manager Meeting', 'managers monday 4pm branches actions update'],
-           ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi'], wikiItem]]);
+           ['hqboard', '/hq/scoreboard', 'HQ scoreboard', 'kpi']]]);
          groups.push(...inventory);
        }
        if (role === 'admin') {

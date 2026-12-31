@@ -201,29 +201,6 @@ test('HQ WIG: focus set by the CEO, or proposed by the person and approved by th
   assert.equal((await db.query('SELECT status FROM hq_focus WHERE week_start = $1 AND person_id = $2', [THIS, ids.Alia])).rows[0].status, 'proposed');
 });
 
-test('wiki checklist: Iman owns every page and sends it to Hanin; only Hanin (or admin) approves', async () => {
-  const owners = (await db.query('SELECT DISTINCT owner FROM hq_wiki_items')).rows.map((r) => r.owner);
-  assert.deepEqual(owners, ['Iman']);
-  const page = (await db.query("SELECT id FROM hq_wiki_items WHERE title = 'Opening the branch'")).rows[0];
-  const i = await iman();
-  const bad = await i.post(`/hq/wiki/${page.id}`, { status: 'Approved' });
-  assert.match(decodeURIComponent(bad.location), /Hanin approves/);
-  await i.post(`/hq/wiki/${page.id}`, { status: 'Checking' });
-  const h = await hanin();
-  assert.match((await h.get('/hq/wiki')).html, /Waiting for Hanin/);
-  await h.post(`/hq/wiki/${page.id}`, { status: 'Approved' });
-  const row = (await db.query('SELECT status, checking_at, approved_at FROM hq_wiki_items WHERE id = $1', [page.id])).rows[0];
-  assert.equal(row.status, 'Approved');
-  assert.ok(row.checking_at && row.approved_at);
-  // Suggested weekly numbers: Iman 1 sent, Hanin 1 approved.
-  const m = Object.fromEntries((await db.query("SELECT code, id FROM hq_measures WHERE code IN ('wiki', 'wikisop', 'classroom')")).rows.map((r) => [r.code, r.id]));
-  assert.ok(m.classroom, 'Classroom measure for Iman');
-  const rows = (await db.query("SELECT id, code, person_id, input, true AS \"canEdit\" FROM hq_measures WHERE code IN ('wiki', 'wikisop')")).rows;
-  const got = await suggest.suggestions(db, { week: THIS, rows, today: '2026-10-20', at: clock });
-  assert.equal(got.get(m.wiki).value, 1);
-  assert.equal(got.get(m.wikisop).value, 1);
-});
-
 test('18 Oct upgrade: older databases move Hanin’s wiki pages to Iman and get the Tuesday wording once', async () => {
   const { wigWeekOnce } = require('../../src/db/setup');
   const old = await createDb({ url: '', localDir: 'memory' });
@@ -302,16 +279,6 @@ test('19 Oct: "Needs you" at the top of the menu – counts per person, fixed ti
   assert.match(st, />Daily entry</);
   assert.match(st, />Scoreboard</); // 9 Nov: tiles replaced by the menu's Branch group and the phone tab bar
   assert.match(st, />Group scoreboard</);
-});
-
-test('19 Oct: Projects → Company wiki shows one line per checklist heading, worked out from the pages', async () => {
-  const html = (await (await hanin()).get('/hq/projects')).html;
-  assert.match(html, /Company wiki[\s\S]*from the wiki checklist/);
-  assert.match(html, /Branch operations SOPs[\s\S]*In progress/, 'Opening the branch was approved earlier, so this heading has started');
-  assert.match(html, /About Pharmacy4U<\/a>/);
-  assert.doesNotMatch(html, /Wiki live with org chart and JDs/);
-  const f = (await (await fariz()).get('/hq/projects')).html;
-  assert.match(f, /Company wiki[\s\S]*HR policies/, 'the whole HQ team sees it');
 });
 
 test('19 Oct: super admin (Dr Aisyah) + admin logins for Iman and Hanin', async () => {

@@ -274,7 +274,7 @@ test('What’s new also lists minutes saved, action updates, new items to discus
   assert.match(page, /Hanin added an item to discuss \(BR 1:1, decision\): BR staff rota for December/);
   assert.match(page, /Hanin updated “Fix the BR signboard light”: Contractor booked for Wednesday/);
   assert.match(page, /Now overdue: Fix the BR signboard light \(Amirah, BR 1:1\)/);
-  assert.equal((await one('SELECT status FROM meetings WHERE id = $1', [mid])).status, 'draft');
+  assert.equal((await one('SELECT status FROM meetings WHERE id = $1', [mid])).status, 'approved');
   assert.match(page, /Hanin held the BR \(Amirah\) 1:1 on 2026-11-09 – minutes saved/);
   // Only the CEO has the overview; the badge is only on her tab.
   assert.equal((await hanin.get('/meetings/ceo')).status, 404);
