@@ -4,6 +4,7 @@
     "period": "Q4 2026 (12 Oct – 31 Dec)",
     "tracker_start_date": "2026-10-12",
     "sales_sheet_id": "1VygZxfSWcZpinRkZ_DpGAG92lVFDT3sjbJ-pxH8T0dM",
+    "sales_sheet_years": { "2027": "1ZwM2uf9VkqWCQc5YJ4tdcKaXq9O-Q8274cJlL2jRjmk" },
     "sales_sheet_note": "2026 Sales Dashboard. Each branch's daily tab fills walk-in, transactions and the other mapped fields automatically (branch.sales_sheet).",
     "company_wig": "RM 360.5k a month in December = breakeven",
     "monthly_sales_target": {"2026-10": 266800, "2026-11": 313600, "2026-12": 360500},

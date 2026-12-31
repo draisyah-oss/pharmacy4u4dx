@@ -96,6 +96,8 @@ async function backfillNewSettings(db, seed, log) {
     await db.query("INSERT INTO app_settings (key, value) VALUES ('sales_sheet_id', $1)", [seed.company.sales_sheet_id]);
     log('Added the sales sheet link from seed.json.');
   }
+  // 31 Dec: from 2027 each year has its own sales file.
+  await ensureSetting(db, 'sales_sheet_years', seed.company.sales_sheet_years, log);
   for (const b of seed.branches) {
     if (!b.sales_sheet) continue;
     const r = await db.query('UPDATE branches SET sales_sheet = $2 WHERE code = $1 AND sales_sheet IS NULL', [b.code, JSON.stringify(b.sales_sheet)]);
