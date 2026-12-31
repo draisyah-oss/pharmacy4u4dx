@@ -123,7 +123,7 @@ function oosRoutes(db, { now, trackerStart }) {
   // ─────────────── Inventory: inbox + answer ───────────────
   router.get('/oos/inbox', async (req, res, next) => {
     try {
-      if (!oos.canAnswer(req.user)) return forbid(res, 'The out-of-stock inbox is for the inventory team (Alia, Syarafana, Fariz) and admin.');
+      if (!oos.canAnswer(req.user)) return forbid(res, 'The out-of-stock inbox is for the inventory team (Alia, Syarafana) and admin.');
       await renderInbox(req, res, { tab: ['answer', 'waiting', 'done', 'new'].includes(req.query.tab) ? req.query.tab : 'table' });
     } catch (err) { next(err); }
   });
@@ -132,7 +132,7 @@ function oosRoutes(db, { now, trackerStart }) {
   // with an empty "Inventory notes" column. One-way: answers are still saved in the app.
   router.get('/oos/inbox.xlsx', async (req, res, next) => {
     try {
-      if (!oos.canAnswer(req.user)) return forbid(res, 'The out-of-stock list is for the inventory team (Alia, Syarafana, Fariz) and admin.');
+      if (!oos.canAnswer(req.user)) return forbid(res, 'The out-of-stock list is for the inventory team (Alia, Syarafana) and admin.');
       const out = await require('./export').oosWorkbook(db, { now, base: `${req.protocol}://${req.get('host')}` });
       await db.query(`INSERT INTO audit_log (user_id, action, table_name, record_key) VALUES ($1, 'export', 'oos_items', $2)`, [req.user.id, out.filename]);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -169,7 +169,7 @@ function oosRoutes(db, { now, trackerStart }) {
 
   router.get('/oos/products', async (req, res, next) => {
     try {
-      if (!oos.canAnswer(req.user)) return forbid(res, 'The product list is kept by the inventory team (Alia, Syarafana, Fariz) and admin.');
+      if (!oos.canAnswer(req.user)) return forbid(res, 'The product list is kept by the inventory team (Alia, Syarafana) and admin.');
       const info = (await db.query("SELECT key, value FROM app_settings WHERE key IN ('products_20261102_v1', 'products_last_upload')")).rows;
       const last = info.find((r) => r.key === 'products_last_upload') || info.find((r) => r.key === 'products_20261102_v1');
       const stats = (await db.query('SELECT count(*) FILTER (WHERE active)::int AS active, count(*)::int AS total FROM products')).rows[0];
@@ -257,7 +257,7 @@ function oosRoutes(db, { now, trackerStart }) {
   // ─────────────── Transfers (Fariz) ───────────────
   router.get('/oos/transfers', async (req, res, next) => {
     try {
-      if (!oos.canSend(req.user)) return forbid(res, 'Transfers are for the inventory team (Alia, Syarafana, Fariz).');
+      if (!oos.canSend(req.user)) return forbid(res, 'Transfers are for the inventory team (Alia, Syarafana).');
       const t = await oos.loadTransfers(db, { now });
       res.render('oos-transfers', { title: 'Deliveries to send', ...t, fmt, of, ok: req.query.ok || null, err: req.query.err || null, at: now() });
     } catch (err) { next(err); }
@@ -266,7 +266,7 @@ function oosRoutes(db, { now, trackerStart }) {
   // 25 Oct: Inventory closes an item itself – delivered / fulfilled.
   router.post('/oos/:id/done', async (req, res, next) => {
     try {
-      if (!oos.canAnswer(req.user)) return forbid(res, 'Only the inventory team (Alia, Syarafana, Fariz) and admin can close an item for the branch.');
+      if (!oos.canAnswer(req.user)) return forbid(res, 'Only the inventory team (Alia, Syarafana) and admin can close an item for the branch.');
       const item = await itemOr404(req, res); if (!item) return;
       await oos.markDone(db, req.user, item, { now });
       const to = ['/oos/transfers', '/oos/inbox', '/oos/inbox?tab=waiting', `/oos/${item.id}`].includes(req.body.back) ? req.body.back : '/oos/inbox';
@@ -375,7 +375,7 @@ function oosRoutes(db, { now, trackerStart }) {
   router.post('/oos/:id/:step', async (req, res, next) => {
     try {
       if (!['picked', 'sent'].includes(req.params.step)) return next();
-      if (!oos.canSend(req.user)) return forbid(res, 'Transfers are for the inventory team (Alia, Syarafana, Fariz).');
+      if (!oos.canSend(req.user)) return forbid(res, 'Transfers are for the inventory team (Alia, Syarafana).');
       const item = await itemOr404(req, res); if (!item) return;
       const r = await oos.markTransfer(db, req.user, item, req.params.step, { now });
       if (r.error) return back(res, '/oos/transfers', r.error, 'err');

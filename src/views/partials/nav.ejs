@@ -10,7 +10,7 @@
      const bq = many && typeof branch !== 'undefined' && branch ? '?branch=' + encodeURIComponent(branch.code) : '';
      // [key, href, label, search words]
      let quick = []; let groups = [];
-     // Inventory (19 Oct): out-of-stock inbox + transfers – only the inventory team (Alia, Syarafana, Fariz) and admin.
+     // Inventory (19 Oct): out-of-stock inbox + transfers – only the inventory team (Alia, Syarafana) and admin.
      const inv = role === 'admin' || Boolean(user.inventory);
      // 11 Nov: Zakat group – Zakat claims (BR, WM, JH people, HQ, admin) and Zakat quotation (every branch
      // manager for their branch, every HQ login, admin).

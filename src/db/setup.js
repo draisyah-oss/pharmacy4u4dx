@@ -11,6 +11,8 @@ async function prepareDatabase(db, { log = console.log } = {}) {
   // Same day: walk-in includes Grab from 2027 (after the 2027 plan, which sets the branch totals).
   try { await require('./walkin2027').walkinWithGrabOnce(db, log); } catch (err) { console.error(`Walk-in with Grab not set: ${err.message}`); }
   try { await require('./company2027').companyPageOnce(db, log); } catch (err) { console.error(`Our company page not loaded: ${err.message}`); }
+  const dec31 = require('./dec31');
+  try { await dec31.googlePlacesOnce(db); await dec31.farizOffOnce(db, log); } catch (err) { console.error(`31 Dec changes not made: ${err.message}`); }
   return result;
 }
 

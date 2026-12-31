@@ -25,6 +25,20 @@
     <tbody><% branches.forEach(function (b) { %><tr><th scope="row"><%= b.code %></th><td class="n"><%= n(b.jan) %></td><td class="n"><%= n(b.oct) %></td></tr><% }) %>
       <tr><th scope="row"><b>Company</b></th><td class="n"><b><%= n(goal.jan) %></b></td><td class="n"><b><%= n(goal.oct) %></b></td></tr></tbody>
   </table></div>
+  <h2 id="reviews">Google reviews</h2>
+  <% if (reviews.state === 'live') { %><p class="muted">Read from Google just now<%= reviews.total === null ? '' : ': ' + fmt.number(reviews.total, 0) + ' reviews in all' %>.</p>
+  <% } else if (reviews.state === 'off') { %><p class="muted"><%= isAdmin ? 'Live numbers start once the Google key is added in Railway (GOOGLE_PLACES_API_KEY).' : 'Open a branch to see its reviews on Google.' %></p>
+  <% } else if (reviews.state === 'cap') { %><p class="muted">This month’s free look-ups are used up. Open a branch to see its reviews on Google.</p>
+  <% } else { %><p class="muted">Google didn’t answer just now. Open a branch to see its reviews there.</p><% } %>
+  <div class="co-leads mk-rev">
+    <% reviews.rows.forEach(function (r) { %>
+      <section class="co-card"><h3><%= r.name %></h3>
+        <% if (r.count !== null) { %><p class="mk-stars"><b><%= r.rating === null ? '–' : r.rating.toFixed(1) %></b> <span aria-hidden="true">★</span> <span><%= fmt.number(r.count, 0) %> reviews</span></p><% } %>
+        <p class="mk-links"><a href="<%= r.see %>" target="_blank" rel="noopener">See reviews</a><a href="<%= r.write %>" target="_blank" rel="noopener">Link for customers</a></p>
+      </section>
+    <% }) %>
+  </div>
+  <% if (reviews.state === 'live') { %><p class="small mk-src">Google Maps</p><% } %>
   <h2>Campaign calendar</h2>
   <p class="muted">The marketing work is a suggestion until Dr Aisyah approves each campaign.</p>
   <div class="mk-months">

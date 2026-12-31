@@ -149,3 +149,32 @@ test('Our company: WIGs, leads and org chart for everyone; admin edits the chart
   assert.equal((await db.query('SELECT active FROM org_chart WHERE id = $1', [iman])).rows[0].active, false);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM hq_daily_tasks WHERE active AND label LIKE 'Company wiki:%'")).rows[0].n, 0);
 });
+
+test('Fariz is off 4DX everywhere people see it; what he entered stays', async () => {
+  const p = (await db.query("SELECT p.active, u.active AS login FROM people p JOIN users u ON u.person_id = p.id WHERE p.name = 'Fariz'")).rows[0];
+  assert.deepEqual([p.active, p.login], [false, false]);
+  assert.equal((await db.query("SELECT value FROM app_settings WHERE key = 'inventory_team'")).rows[0].value, '["Alia","Syarafana"]');
+  assert.doesNotMatch((await db.query("SELECT value FROM app_settings WHERE key = 'hq_departments'")).rows[0].value, /Fariz/);
+  const m = (await db.query("SELECT id FROM hq_measures WHERE owner_name = 'Fariz' AND active ORDER BY id LIMIT 1")).rows[0];
+  await db.query("INSERT INTO hq_entries (week_start, hq_measure_id, value, total) VALUES ('2026-12-21', $1, 4, 5)", [m.id]);
+  for (const u of ['/hq?week=2026-12-28', '/hq/scoreboard?week=2026-12-28', '/hq/commitments', '/hq/today', '/company', '/login?branch=HQ', '/oos/scoreboard']) assert.doesNotMatch((await hit(u)).text, /Fariz/, u);
+  assert.match((await hit('/hq/scoreboard?week=2026-12-21')).text, /Fariz/, 'the week he filled in keeps his number');
+});
+
+test('Google reviews: read live, never stored; links without a key; stops before the free limit', async () => {
+  const { loadReviews, MONTHLY_CAP } = require('../../src/marketing/reviews');
+  assert.match((await hit('/marketing')).text, /writereview\?placeid=ChIJ/);
+  const off = await loadReviews(db, { month: '2027-01', env: {} });
+  assert.deepEqual([off.state, off.rows.length, off.total], ['off', 5, null]);
+  const calls = []; const logs = [];
+  const fetchImpl = async (url, o) => { calls.push([url, o.headers['X-Goog-FieldMask']]); return { ok: true, json: async () => ({ rating: 4.9, userRatingCount: 10 }) }; };
+  const env = { GOOGLE_PLACES_API_KEY: 'k-secret' };
+  const live = await loadReviews(db, { month: '2027-01', env, fetchImpl });
+  assert.deepEqual([live.state, live.total, live.rows[0].rating], ['live', 50, 4.9]);
+  assert.equal(calls.length, 5); assert.equal(calls[0][1], 'rating,userRatingCount');
+  const bad = await loadReviews(db, { month: '2027-01', env, fetchImpl: async () => { throw new Error('bad k-secret'); }, log: (x) => logs.push(x) });
+  assert.equal(bad.state, 'error'); assert.doesNotMatch(logs.join(), /k-secret/);
+  await db.query("UPDATE app_settings SET value = $1 WHERE key = 'google_places_calls'", [JSON.stringify({ month: '2027-01', used: MONTHLY_CAP - 2 })]);
+  assert.equal((await loadReviews(db, { month: '2027-01', env, fetchImpl })).state, 'cap');
+  assert.equal((await loadReviews(db, { month: '2027-02', env, fetchImpl })).state, 'live', 'a new month starts again');
+});

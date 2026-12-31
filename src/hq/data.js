@@ -14,11 +14,14 @@ const isPercent = (m) => m.unit === '%';
 // from / to: only the measures that counted in that period (2026 ones end on 31 Dec 2026).
 async function loadHqMeasures(db, from = null, to = from) {
   const { rows } = await db.query(
-    `SELECT m.*, COALESCE(json_object_agg(t.month, t.target) FILTER (WHERE t.month IS NOT NULL), '{}') AS targets
+    `SELECT m.*, EXISTS (SELECT 1 FROM people p WHERE p.id = m.person_id AND NOT p.active) AS owner_left, COALESCE(json_object_agg(t.month, t.target) FILTER (WHERE t.month IS NOT NULL), '{}') AS targets
      FROM hq_measures m LEFT JOIN hq_measure_targets t ON t.hq_measure_id = m.id
      WHERE m.active GROUP BY m.id ORDER BY m.sort_order, m.id`);
   return rows.filter((m) => !from || inPeriod(m, from, to)).map((m) => ({ ...m, targets: obj(m.targets) }));
 }
+
+// Someone who has left: their measures show only in the weeks they (or HQ) filled in.
+const stillShown = (r) => !r.owner_left || Boolean(r.entry);
 
 async function loadHqEntries(db, from, to) {
   const { rows } = await db.query(
@@ -63,7 +66,7 @@ async function loadHqWeek(db, { week, user }) {
   return measures.map((m) => {
     const entry = entries.get(`${week}|${m.id}`) || null;
     return { ...m, entry, target: targetFor(m, week), result: evaluate(m, entry, week), canEdit: canEditMeasure(user, m) };
-  });
+  }).filter(stillShown);
 }
 
 // What a person typed → { value, total } in stored units, or { error }.
@@ -152,8 +155,8 @@ async function buildHqScoreboard(db, { week, trackerStart }) {
         return { week: w, entry: e, result: evaluate(m, e, w) };
       }),
     };
-  });
-  const owners = [...new Set(measures.map((m) => m.owner_name))];
+  }).filter(stillShown);
+  const owners = [...new Set(rows.map((m) => m.owner_name))];
   return {
     week, weekEnd: calc.addDays(week, 6), month: weekMonth(week), weeks,
     groups: owners.map((o) => ({ owner: o, rows: rows.filter((r) => r.owner_name === o) })),

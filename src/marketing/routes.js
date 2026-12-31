@@ -3,6 +3,7 @@
 const express = require('express');
 const calc = require('../calc');
 const { audit, back, num, parseOptional } = require('../admin/common');
+const { loadReviews } = require('./reviews');
 const { mentionsSalary, SALARY_MESSAGE } = require('../privacy');
 
 const YEAR = 2027;
@@ -14,7 +15,7 @@ async function canEdit(db, user) {
   try { return JSON.parse(row.value).includes(user.username); } catch { return false; }
 }
 
-function marketingRoutes(db, { now, fmt }) {
+function marketingRoutes(db, { now, fmt, fetchImpl = fetch, env = process.env }) {
   const router = express.Router();
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
@@ -29,6 +30,7 @@ function marketingRoutes(db, { now, fmt }) {
     const total = (k) => (branches.every((b) => b[k] !== null) ? branches.reduce((a, b) => a + b[k], 0) : null);
     res.render('marketing', {
       title: 'Marketing plan', fmt, year: YEAR, months, branches, goal: { jan: total('jan'), oct: total('oct') },
+      reviews: await loadReviews(db, { month: calc.monthOf(calc.todayInMalaysia(now())), env, fetchImpl }), isAdmin: req.user.role === 'admin',
       thisMonth: calc.monthOf(calc.todayInMalaysia(now())), editor: await canEdit(db, req.user), ok: req.query.ok || null, err: req.query.err || null,
     });
   }));

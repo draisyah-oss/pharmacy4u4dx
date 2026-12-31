@@ -34,7 +34,7 @@ const fmt = require('./scoreboard/format');
 const { companySalesForWeek } = require('./group/company');
 
 // options.now lets tests pretend it's a particular day.
-function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDrive = null, inventoryEvents = null, inventorySheet = null, telegram = null, inventorySoa = null, requestQueue = null, invoiceDrive = null } = {}) {
+function createApp(db, { now = () => new Date(), fetchImpl = fetch, env = process.env, salesSheet = null, inventoryDrive = null, inventoryEvents = null, inventorySheet = null, telegram = null, inventorySoa = null, requestQueue = null, invoiceDrive = null } = {}) {
   const app = express();
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
@@ -110,7 +110,7 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
 
   app.use(requireLogin);
 
-  // The inventory team (app_settings inventory_team: Alia, Syarafana, Fariz) sees the Inventory
+  // The inventory team (app_settings inventory_team: Alia, Syarafana) sees the Inventory
   // menu – out-of-stock inbox and transfers – plus its red count badge.
   app.use(async (req, res, next) => {
     try {
@@ -182,7 +182,7 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
   app.use(require('./company/routes').companyRoutes(db, { now, fmt }));
 
   // 31 Dec 2026 (change request 15): the marketing plan.
-  app.use(require('./marketing/routes').marketingRoutes(db, { now, fmt }));
+  app.use(require('./marketing/routes').marketingRoutes(db, { now, fmt, fetchImpl, env }));
 
   // 9 Nov (CEO): the News page – achievers, posts, today's reminder and tip, last week's stars – off the home page.
   app.get('/news', async (req, res, next) => {

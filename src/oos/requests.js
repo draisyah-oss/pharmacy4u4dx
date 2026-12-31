@@ -1,7 +1,7 @@
 // 27 Oct: new item requests – an item a customer wants that isn't listed in Dynamod yet. Kept apart
 // from out-of-stock (it isn't a stock problem, and it doesn't count on the OOS scoreboard).
 //   Branch: item, size / brand, customers asking, note, photo → status New.
-//   Inventory (Alia, Syarafana, Fariz; admin): Need more info · Will list (and order) · Listed – the
+//   Inventory (Alia, Syarafana; admin): Need more info · Will list (and order) · Listed – the
 //   branch can order it now · Not listing (with a reason). Questions and photos both ways (chat.js).
 
 const { cleanText } = require('../weekly/access');

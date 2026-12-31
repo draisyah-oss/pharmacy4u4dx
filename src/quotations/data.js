@@ -2,7 +2,7 @@
 //
 // Who (agreed with the CEO 11 Nov):
 //   make quotes      WM's branch manager (Hafizah), every HQ login (hq, hq_staff) and admin
-//   see cost / %     admin and the inventory team (Alia, Syarafana, Fariz) – everyone else gets the badge only
+//   see cost / %     admin and the inventory team (Alia, Syarafana) – everyone else gets the badge only
 //   settings         admin and full-HQ members of the inventory team (Alia): markup, floor, recipient,
 //                    signature, ref numbers
 // Past quotes: everyone who makes quotes sees the list and re-downloads the PDF (never shows cost).
