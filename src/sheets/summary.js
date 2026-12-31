@@ -67,8 +67,9 @@ function parseTotalSalesYears(rows, branchCodes) {
     if (bulan < 0 || total < bulan) continue;
     let year = null;
     for (let j = i - 1; j >= 0 && j >= i - 2; j--) {
-      const y = (rows[j] || []).map((c) => String(c ?? '').trim()).find((c) => /^20\d\d$/.test(c));
-      if (y) { year = Number(y); break; }
+      // The year on its own ("2025") or as the table's title ("2026 Actual Sales"); "2026 Target" doesn't count.
+      const y = (rows[j] || []).map((c) => String(c ?? '').trim().match(/^(20\d\d)(\s+actual(\s+sales)?)?$/i)).find(Boolean);
+      if (y) { year = Number(y[1]); break; }
     }
     if (!year || seen.has(year)) continue;
     seen.add(year);

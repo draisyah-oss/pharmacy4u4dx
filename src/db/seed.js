@@ -328,6 +328,7 @@ async function loadSeed(db, seed, { adminPassword } = {}) {
       company_wig: seed.company.company_wig,
       tracker_start_date: startDate,
       sales_sheet_id: seed.company.sales_sheet_id || null,
+      sales_sheet_years: JSON.stringify(seed.company.sales_sheet_years || {}),
       seed_loaded_at: new Date().toISOString(),
       hq_access_v1: new Date().toISOString(),
       hq_daily_tasks_v2: new Date().toISOString(),

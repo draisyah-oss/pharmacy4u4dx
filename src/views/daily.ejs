@@ -80,7 +80,7 @@
     <form method="post" action="/sales-sheet/sync" class="sheet-note">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="back" value="/daily?date=<%= date %><%= branchQs %>">
-      <p>Boxes marked <span class="sheet-tag">Sales sheet</span> fill in from the 2026 Sales Dashboard<% if (sheet.lastSync) { %>, last checked <%= new Date(sheet.lastSync).toLocaleTimeString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit' }) %><% } %>. To change one, fix it in the sheet.</p>
+      <p>Boxes marked <span class="sheet-tag">Sales sheet</span> fill in from the Sales Dashboard sheet<% if (sheet.lastSync) { %>, last checked <%= new Date(sheet.lastSync).toLocaleTimeString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit' }) %><% } %>. To change one, fix it in the sheet.</p>
       <button type="submit" class="link-button">Check the sheet now</button>
     </form>
   <% } %>
