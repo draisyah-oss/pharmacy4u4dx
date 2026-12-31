@@ -23,3 +23,22 @@
 .field.is-hit { animation: cheer-pop .5s ease; }
 @media (prefers-reduced-motion: reduce) { .field.is-hit { animation: none; } .fillbox-bar span { transition: none; } }
 @media print { .confetti-layer, .cheer-toast { display: none; } }
+/* Marketing plan page (request 15). */
+.mk-goal { background: var(--brand, #004aad); color: #fff; border-radius: 18px; padding: 18px 20px; margin: 12px 0 20px; }
+.mk-goal h2 { margin: 0; font-size: 1rem; color: #fff; }
+.mk-goal p { margin: 4px 0 0; }
+.mk-big { font-size: 2rem; font-weight: 700; line-height: 1.2; }
+.mk-big span { font-size: 1rem; font-weight: 400; }
+.mk ul { padding-left: 20px; display: grid; gap: 8px; }
+.admin-table.mk-br { max-width: 520px; }
+.admin-table.mk-br tbody th { min-width: 0; }
+.mk-months { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.mk-month { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.mk-month.is-now { border: 2px solid var(--brand, #004aad); }
+.mk-month h3 { margin: 0 0 6px; }
+.mk-month h3 span { font-size: .8rem; color: var(--brand, #004aad); }
+.mk-month p { margin: 0 0 8px; }
+.mk-month summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--brand, #004aad); font-weight: 700; }
+.mk-month form { display: grid; gap: 10px; }
+.mk-month label { display: grid; gap: 4px; font-weight: 700; font-size: .9rem; }
+.mk-month textarea, .mk-month label input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px; border: 2px solid var(--line); border-radius: 8px; font: 400 1rem var(--font); }

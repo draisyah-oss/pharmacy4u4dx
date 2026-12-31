@@ -187,6 +187,9 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
     } catch (err) { next(err); }
   });
 
+  // 31 Dec 2026 (change request 15): the marketing plan.
+  app.use(require('./marketing/routes').marketingRoutes(db, { now, fmt }));
+
   // 9 Nov (CEO): the News page – achievers, posts, today's reminder and tip, last week's stars – off the home page.
   app.get('/news', async (req, res, next) => {
     try {

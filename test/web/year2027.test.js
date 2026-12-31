@@ -102,3 +102,27 @@ test('Admin → Targets: pick 2027, change one month, see it; 2026 untouched', a
   assert.equal((await hit('/admin/targets?branch=HQ&year=2027')).status, 200);
   assert.equal((await hit('/admin/targets?branch=WM&year=2026')).status, 200);
 });
+
+test('Marketing plan: goal, 12 months, Not set; admin edits, staff only read, Afifah can edit', async () => {
+  const p = await hit('/marketing');
+  assert.equal(p.status, 200); assert.match(p.text, /280[\s\S]*332/);
+  assert.equal((p.text.match(/Budget: Not set/g) || []).length, 12);
+  const token = csrf(p.text);
+  const form = { _csrf: token, occasion: '6 Jun: Shopee 6.6', work: 'Two videos', channels: 'Shopee', budget: '500' };
+  assert.match(decodeURIComponent((await hit('/marketing/2027-06', { method: 'POST', form })).location), /saved/);
+  assert.match((await hit('/marketing')).text, /Two videos[\s\S]*Budget: RM\s?500/);
+  assert.equal((await db.query("SELECT 1 FROM audit_log WHERE table_name = 'marketing_plan'")).rows.length, 1);
+  assert.match((await hit('/marketing/2027-06', { method: 'POST', form: { ...form, budget: 'abc' } })).location, /err=/);
+  assert.match((await hit('/marketing/2027-06', { method: 'POST', form: { ...form, work: 'gaji' } })).location, /err=/);
+  assert.equal((await hit('/marketing/2028-06', { method: 'POST', form })).status, 404);
+  const bcrypt = require('bcryptjs');
+  await db.query("UPDATE users SET pin_hash = $1 WHERE username = 'yaya'", [bcrypt.hashSync('2468', 4)]);
+  await db.query("UPDATE users SET password_hash = $1 WHERE username = 'afifah'", [bcrypt.hashSync('manager-pass-1', 4)]);
+  jar.clear(); await hit('/login/pin', { method: 'POST', form: { username: 'yaya', pin: '2468' } });
+  const staff = await hit('/marketing');
+  assert.equal(staff.status, 200); assert.doesNotMatch(staff.text, /Edit January/);
+  const home = await hit('/daily');
+  assert.equal((await hit('/marketing/2027-06', { method: 'POST', form: { ...form, _csrf: csrf(home.text) } })).status, 403);
+  jar.clear(); await hit('/login/password', { method: 'POST', form: { username: 'afifah', password: 'manager-pass-1' } });
+  assert.match((await hit('/marketing')).text, /Edit January/);
+});

@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+<%- include('partials/topbar') %>
+<%- include('partials/nav', { navActive: 'marketing' }) %>
+<%
+  const name = function (m) { return new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long' }); };
+  const n = function (v) { return v === null ? 'Not set' : fmt.number(v, 0); };
+%>
+<main class="page mk">
+  <% if (ok) { %><p class="alert alert-good"><%= ok %></p><% } %>
+  <% if (err) { %><p class="alert alert-bad"><%= err %></p><% } %>
+  <h1><%= year %> marketing plan</h1>
+  <section class="mk-goal" aria-labelledby="mk-g">
+    <h2 id="mk-g">Our goal: walk-in customers a day</h2>
+    <p class="mk-big"><%= n(goal.jan) %> <span>in January to</span> <%= n(goal.oct) %> <span>by October</span></p>
+    <p>Owner: Dr Aisyah in Q1, with Afifah.</p>
+  </section>
+  <h2>Two things we do every week</h2>
+  <ul>
+    <li><b>5 approved posts and videos.</b> Suggested mix: 2 health tips, 1 branch or team story, 1 service (POCT or IMAN Fit), 1 offer.</li>
+    <li><b>10 new Google reviews.</b> Suggested split: 2 from each branch.</li>
+  </ul>
+  <h2>Customers a day, by branch</h2>
+  <div class="table-wrap"><table class="admin-table mk-br">
+    <thead><tr><th scope="col">Branch</th><th scope="col" class="n">January</th><th scope="col" class="n">October</th></tr></thead>
+    <tbody><% branches.forEach(function (b) { %><tr><th scope="row"><%= b.code %></th><td class="n"><%= n(b.jan) %></td><td class="n"><%= n(b.oct) %></td></tr><% }) %>
+      <tr><th scope="row"><b>Company</b></th><td class="n"><b><%= n(goal.jan) %></b></td><td class="n"><b><%= n(goal.oct) %></b></td></tr></tbody>
+  </table></div>
+  <h2>Campaign calendar</h2>
+  <p class="muted">The marketing work is a suggestion until Dr Aisyah approves each campaign.</p>
+  <div class="mk-months">
+    <% months.forEach(function (m) { %>
+      <section class="mk-month<%= m.month === thisMonth ? ' is-now' : '' %>" id="m<%= m.month %>">
+        <h3><%= name(m.month) %><% if (m.month === thisMonth) { %> <span>This month</span><% } %></h3>
+        <% if (m.occasion) { %><p><%= m.occasion %></p><% } %>
+        <p><b>Marketing work:</b> <%= m.work || 'Not set' %></p>
+        <p class="muted small">Channels: <%= m.channels || 'Not set' %> · Budget: <%= m.budget === null ? 'Not set' : fmt.money(m.budget) %></p>
+        <% if (editor) { %>
+          <details><summary>Edit <%= name(m.month) %></summary>
+            <form method="post" action="/marketing/<%= m.month %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label>Dates and occasions<textarea name="occasion" rows="3" maxlength="600"><%= m.occasion || '' %></textarea></label>
+              <label>Marketing work<textarea name="work" rows="3" maxlength="600"><%= m.work || '' %></textarea></label>
+              <label>Channels<input name="channels" maxlength="600" value="<%= m.channels || '' %>"></label>
+              <label>Budget (RM)<input name="budget" inputmode="decimal" value="<%= m.budget === null ? '' : m.budget %>"></label>
+              <button type="submit" class="button">Save <%= name(m.month) %></button>
+            </form>
+          </details>
+        <% } %>
+      </section>
+    <% }) %>
+  </div>
+  <h2>Before anything is posted</h2>
+  <ul>
+    <li>Dr Aisyah approves every campaign and post.</li>
+    <li>No patient names, photos or results without written consent.</li>
+    <li>No medical claim for a BN product beyond its registration. A pharmacist checks whether a post needs an advertising approval number.</li>
+  </ul>
+</main>
+</body>
+</html>
