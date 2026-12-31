@@ -20,7 +20,7 @@ function parseTap(value) {
 
 async function addTally(db, { branch, date, user, tap, sheetFields = new Set() }) {
   if (!tap) return { error: 'That button didn’t work – reload the page.' };
-  const field = (await db.query('SELECT key, label, type FROM daily_fields WHERE branch_id = $1 AND key = $2 AND active', [branch.id, tap.key])).rows[0];
+  const field = (await db.query('SELECT key, label, type FROM daily_fields WHERE branch_id = $1 AND key = $2 AND active AND (start_date IS NULL OR start_date <= $3) AND (end_date IS NULL OR end_date >= $3)', [branch.id, tap.key, date])).rows[0];
   if (!field || field.type !== 'count') return { error: 'Only count boxes have +1.' };
   if (sheetFields.has(field.key)) return { error: `${field.label} comes from the sales sheet.` };
   const row = (await db.query('SELECT value FROM daily_entries WHERE branch_id = $1 AND entry_date = $2 AND field_key = $3', [branch.id, date, field.key])).rows[0];

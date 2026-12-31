@@ -1,6 +1,7 @@
 // Loads everything the Daily Entry screen needs, and saves what was typed.
 
 const calc = require('../calc');
+const { inPeriod } = require('../lib/period');
 
 const MAX_VALUE = 10_000_000;
 
@@ -70,11 +71,13 @@ function maxOfMap(measures) {
 }
 
 async function loadDailyPage(db, { branch, date, user, trackerStart, sheetFields = new Set() }) {
-  const [fieldsRes, peopleRes, measures] = await Promise.all([
+  const [fieldsRes, peopleRes, allMeasures] = await Promise.all([
     db.query('SELECT * FROM daily_fields WHERE branch_id = $1 AND active ORDER BY sort_order', [branch.id]),
     db.query('SELECT * FROM people WHERE branch_id = $1 AND active ORDER BY sort_order', [branch.id]),
     loadMeasures(db, branch.id),
   ]);
+  fieldsRes.rows = fieldsRes.rows.filter((f) => inPeriod(f, date));
+  const measures = allMeasures.filter((m) => inPeriod(m, date));
 
   const from = [calc.weekStart(date), calc.monthStart(calc.monthOf(date))].sort()[0];
   const entryRows = (await db.query(
@@ -178,8 +181,8 @@ function parseEntries(fields, input, maxOf) {
 // keepMissing (28 Oct): a box not in the form at all keeps its stored number (the "my boxes"
 // view and the week sheet only post some boxes); an empty box in the form still clears it.
 async function saveDailyEntries(db, { branch, date, user, input, sheetFields = new Set(), keepMissing = false }) {
-  const all = (await db.query('SELECT key, label, type FROM daily_fields WHERE branch_id = $1 AND active', [branch.id])).rows;
-  const measures = await loadMeasures(db, branch.id);
+  const all = (await db.query('SELECT key, label, type, start_date, end_date FROM daily_fields WHERE branch_id = $1 AND active', [branch.id])).rows.filter((f) => inPeriod(f, date));
+  const measures = (await loadMeasures(db, branch.id)).filter((m) => inPeriod(m, date));
   const merged = { ...input };
   if (keepMissing) {
     const stored = (await db.query('SELECT field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date = $2', [branch.id, date])).rows;

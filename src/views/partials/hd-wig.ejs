@@ -13,6 +13,7 @@
     <div class="hd-bar" aria-hidden="true"><span class="hd-fill" style="width: <%= fillW.toFixed(1) %>%"></span><% if (paceW !== null) { %><span class="hd-pace" style="left: <%= paceW.toFixed(1) %>%"></span><% } %></div>
     <p class="hd-bar-sub"><span><%= fmt.pct(v.pct) %> done</span><% if (paceW !== null) { %><span>Line = where we should be today</span><% } %></p>
     <p class="hd-need"><% if (v.status === 'on_track') { %>🎉 Ahead of pace – keep going!<% } else if (v.perDay) { %>To hit target: <b><%= fmt.money(v.perDay) %> a day</b><%= v.daysLeft ? ' for the next ' + v.daysLeft + ' days' : '' %><% } else if (v.perDay === 0) { %>Target reached – well done!<% } else { %>Month target <%= fmt.money(v.target) %><% } %></p>
+    <% if (v.daily) { %><p class="small muted hd-extra">Daily target: <b><%= fmt.money(v.daily) %></b></p><% } %>
   <% } else { %><p class="muted small">No month target set.</p><% } %>
   <% if (typeof extra !== 'undefined' && extra) { %><p class="small muted hd-extra"><%= extra %></p><% } %>
 </section>

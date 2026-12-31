@@ -6,7 +6,7 @@
       <span class="m-k"><%= which === 'week' ? 'Week' : 'Month to date' %></span>
       <% if (board.started) { %>
         <a class="m-actual" href="<%= href %>" data-trace aria-label="<%= row.label %>, <%= which === 'week' ? 'this week' : 'month to date' %>: <%= fmt.value(row, r.actual) %>. Show daily entries"><%= fmt.value(row, r.actual) %></a>
-        <span class="m-target"><% if (r.target !== null) { %>of <%= fmt.value(row, r.target) %><% } else { %>no target<% } %></span>
+        <span class="m-target"><% if (r.target !== null) { %>of <%= fmt.value(row, r.target) %><% } else { %><%= board.asOf >= '2027-01-01' ? 'Not set' : 'no target' %><% } %></span>
         <span class="m-pct s-<%= r.status %>"><%= fmt.pct(r.pct) %><span class="m-sym" title="<%= fmt.statusLabel(r.status) %>"><%= fmt.symbol(r.status) %></span></span>
       <% } else { %>
         <span class="m-actual is-empty">–</span>
@@ -16,7 +16,7 @@
 <div class="m-row s-row-<%= board.started ? row.week.status : 'no_data' %><%= row.top ? ' is-top' : '' %>" data-row="<%= row.code %>">
   <div class="m-name">
     <span class="m-label"><%= row.label %></span>
-    <span class="m-meta"><% if (row.top) { %><span class="m-owner"><%= row.owner %></span><% } %><span class="m-basis"><%= fmt.targetBasis(row) %><%= row.scoreBy === 'month' ? ' · scored month to date' : '' %></span></span>
+    <span class="m-meta"><% if (row.top) { %><span class="m-owner"><%= row.owner %></span><% } %><span class="m-basis"><%= board.asOf >= '2027-01-01' && (row.monthTarget === null || row.monthTarget === undefined) && !row.ended ? 'Target: Not set' : fmt.targetBasis(row) %><%= row.scoreBy === 'month' ? ' · scored month to date' : '' %><%= row.ended ? ' · ended ' + fmtDate(row.ended, { weekday: undefined, year: 'numeric' }) : '' %></span></span>
   </div>
   <% cell(row.week, weekHref, 'week') %>
   <% cell(row.mtd, mtdHref, 'mtd') %>

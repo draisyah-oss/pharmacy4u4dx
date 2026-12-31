@@ -6,6 +6,7 @@ const calc = require('../calc');
 const { loadMeasures } = require('../daily/data');
 const { buildScoreboard } = require('../scoreboard/data');
 const { loadCheckin, turnoverFor, OOS_OPEN } = require('../weekly/data');
+const { inPeriod } = require('../lib/period');
 const { trendWeeks } = require('../lib/weeks');
 const { buildCompanySales } = require('./company');
 
@@ -34,7 +35,7 @@ async function branchWeek(db, { branch, measures, week, today, trackerStart }) {
     openOos(db, branch.id, week),
   ]);
   const rows = new Map([...board.top, ...board.groups.flatMap((g) => g.rows)].map((r) => [r.code, r]));
-  const km = keyMeasures(branch, measures);
+  const km = keyMeasures(branch, measures.filter((m) => inPeriod(m, week, calc.addDays(week, 6))));
   const pick = (m) => {
     const r = m && rows.get(m.code);
     return r ? { code: r.code, label: r.label, calc: r.calc, money: r.money, ...r.week } : null;

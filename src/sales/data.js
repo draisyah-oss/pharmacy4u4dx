@@ -25,7 +25,8 @@ async function ytdTargetsAt(db, asOf) {
   for (const [code, t] of Object.entries(by)) {
     if (t.now === undefined) continue;
     // Last month-end: its own YTD target, else this month-end's less this month's sales target.
-    const prev = t.prev ?? (m.endsWith('-01') ? 0 : t.month !== undefined ? t.now - t.month : null);
+    // January starts the year at 0 – December's year-to-date target belongs to last year.
+    const prev = m.endsWith('-01') ? 0 : t.prev ?? ( t.month !== undefined ? t.now - t.month : null);
     out[code] = prev === null ? t.now : Math.round(prev + (t.now - prev) * share);
   }
   return out;
@@ -38,8 +39,10 @@ async function buildSalesView(db, { today, month, chart = 'TOTAL' }) {
   const sum = await loadSummary(db, { year, month });
 
   // YTD target to the latest day in the sheet, so a half-done month isn't judged on the full month.
-  const latest = await latestDay(db, today);
-  const ytdAsOf = latest ? latest.date : today;
+  const upTo = year < today.slice(0, 4) ? `${year}-12-31` : today; // a past year: its last day
+  const newest = await latestDay(db, upTo);
+  const latest = newest && newest.date.startsWith(year) ? newest : null;
+  const ytdAsOf = latest ? latest.date : upTo;
   const ytdTarget = await ytdTargetsAt(db, ytdAsOf);
   const ytdTargetBranches = Object.keys(ytdTarget).length ? Object.values(ytdTarget).reduce((a, n) => a + n, 0) : null;
 
@@ -67,7 +70,7 @@ async function sheetYearCard(db, { today, code = null }) {
   if (!sum.hasData) return null;
   const key = code || 'TOTAL';
   const latest = await latestDay(db, today);
-  const target = code ? ((await ytdTargetsAt(db, latest ? latest.date : today))[code] ?? null) : null;
+  const target = code ? ((await ytdTargetsAt(db, latest && latest.date.startsWith(year) ? latest.date : today))[code] ?? null) : null;
   const ytd = sum.ytd[key] ?? null;
   return {
     year, code, today, ytd, target, pct: target && ytd !== null ? ytd / target : null,

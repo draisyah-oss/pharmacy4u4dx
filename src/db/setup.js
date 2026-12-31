@@ -5,6 +5,13 @@ const { migrate } = require('./migrate');
 const { readSeed, validateSeed, loadSeed, isSeeded } = require('./seed');
 
 async function prepareDatabase(db, { log = console.log } = {}) {
+  const result = await prepareBase(db, { log });
+  // 31 Dec 2026: the 2027 plan, once. All or nothing: if it can't load, the app still starts (and it tries again next start).
+  try { await require('./year2027').year2027Once(db, log); } catch (err) { console.error(`2027 plan not loaded: ${err.message}`); }
+  return result;
+}
+
+async function prepareBase(db, { log }) {
   await migrate(db, { log });
   // 3 Nov: the Dynamod product masterlist for out-of-stock reports (fresh and older databases).
   try { await require('../oos/products').loadBundledOnce(db, log); } catch (err) { log(`Products masterlist not loaded: ${err.message}`); }

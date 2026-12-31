@@ -5,6 +5,7 @@
 
 const calc = require('../calc');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod, clip, salesFieldsOf } = require('../lib/period');
 
 // ─────────────── Weeks ───────────────
 
@@ -76,22 +77,27 @@ async function buildScoreboard(db, { branch, weekStart, today, trackerStart }) {
   const month = calc.monthOf(asOf < weekStart ? weekStart : asOf);
   const mtdFrom = calc.monthStart(month);
   const ctx = await loadContext(db, branch);
+  // Only what counted that week: 2026 measures stop after 31 Dec 2026 and stay on their own weeks.
+  const periodTo = asOf < weekStart ? weekStart : asOf;
+  ctx.measures = ctx.measures.filter((m) => inPeriod(m, weekStart, periodTo));
+  ctx.running = ctx.running.filter((r) => !r.end_date || r.end_date >= weekStart);
   // One load covers the week, month-to-date and running totals (which start on 12 Oct).
   const windowStart = [mtdFrom, weekStart, trackerStart, ...ctx.running.map((r) => r.start_date)].sort()[0];
   const entries = await loadEntries(db, branch.id, windowStart, weekEnd);
   const started = asOf >= weekStart && asOf >= trackerStart;
 
   const rows = ctx.measures.map((m) => {
-    let week = calc.evaluateMeasure({ measure: m, entries, from: weekStart, to: asOf, trackerStart });
+    let week = calc.evaluateMeasure({ measure: m, entries, ...clip(m, weekStart, asOf), trackerStart });
     // Scored month to date only (e.g. JH zakat): the week shows its actual, no target or status.
     if (m.score_by === 'month') week = { ...week, target: null, pct: null, status: 'track_only' };
-    const mtd = calc.evaluateMeasure({ measure: m, entries, from: mtdFrom, to: asOf, trackerStart });
+    const mtd = calc.evaluateMeasure({ measure: m, entries, ...clip(m, mtdFrom, asOf), trackerStart });
     return {
       code: m.code, label: m.label, owner: m.owner_name, kind: m.kind, unit: m.unit, calc: m.calc,
       targetPer: m.target_per, note: m.note, top: isTopMeasure(m, branch),
       monthTarget: calc.monthTarget(m.targets, started ? asOf : weekStart),
       weekendTarget: calc.monthTarget(m.weekend_targets, started ? asOf : weekStart), highDays: m.high_days || null,
       money: m.unit === 'RM', week: strip(week), mtd: strip(mtd), scoreBy: m.score_by || 'week',
+      ended: m.end_date && m.end_date < periodTo ? m.end_date : null,
     };
   });
 
@@ -112,17 +118,17 @@ async function buildScoreboard(db, { branch, weekStart, today, trackerStart }) {
     const r = calc.runningTotal({
       entries, field: rt.field_key, startValue: rt.start_value, startDate: rt.start_date,
       endTarget: rt.end_target === null ? null : Number(rt.end_target),
-      endDate: ctx.periodEnd || weekEnd, asOf: started ? asOf : calc.addDays(weekStart, -1),
+      endDate: rt.end_date || ctx.periodEnd || weekEnd, asOf: started ? asOf : calc.addDays(weekStart, -1),
     });
     return {
-      code: rt.code, label: rt.label, field: rt.field_key, endDate: ctx.periodEnd,
+      code: rt.code, label: rt.label, field: rt.field_key, endDate: rt.end_date || ctx.periodEnd,
       total: r.total, start: r.start, startMissing: r.startMissing, endTarget: r.endTarget,
       pctOfTarget: r.pctOfTarget, expectedByNow: r.expectedByNow, onPace: r.onPace,
       remaining: r.remaining, perDayNeeded: r.perDayNeeded,
     };
   });
   // Branch total sales: this week, and month-to-date vs the month target.
-  const salesFields = branch.total_sales_fields || [];
+  const salesFields = salesFieldsOf(branch);
   const weekSales = started
     ? calc.branchSales({ entries, fields: salesFields, from: weekStart < trackerStart ? trackerStart : weekStart, to: asOf }).total
     : 0;
@@ -136,7 +142,7 @@ async function buildScoreboard(db, { branch, weekStart, today, trackerStart }) {
   const sales = {
     month, weekTotal: weekSales, mtd: mtd.total, beforeTracker: mtd.beforeTracker, monthTarget,
     pct: calc.percentOf(mtd.total, monthTarget), paceTarget, pacePct,
-    perDay: need.perDay, daysLeft: need.daysLeft,
+    perDay: need.perDay, daysLeft: need.daysLeft, dailyTarget: monthTarget === null ? null : monthTarget / calc.daysInMonth(month),
     status: started ? calc.statusFor(pacePct, { hasTarget: monthTarget !== null }) : 'no_data',
   };
 
@@ -195,10 +201,11 @@ async function traceMeasure(db, { branch, code, from, to, trackerStart }) {
 
 async function traceSales(db, { branch, from, to, trackerStart }) {
   const ctx = await loadContext(db, branch);
-  const fields = branch.total_sales_fields || [];
+  const fieldsOn = salesFieldsOf(branch);
   const start = from < trackerStart ? trackerStart : from;
+  const fields = fieldsOn.between(start, to < start ? start : to);
   const entries = await loadEntries(db, branch.id, start, to);
-  const sales = start <= to ? calc.branchSales({ entries, fields, from: start, to }) : { total: 0, days: [] };
+  const sales = start <= to ? calc.branchSales({ entries, fields: fieldsOn, from: start, to }) : { total: 0, days: [] };
   // The month the tracker started also includes the sales from before it.
   let before = 0;
   if (ctx.baseline && from <= ctx.baseline.baseline_end_date && calc.monthOf(from) === calc.monthOf(ctx.baseline.baseline_end_date)) {
@@ -216,11 +223,12 @@ async function traceRunning(db, { branch, code, to }) {
   const ctx = await loadContext(db, branch);
   const rt = ctx.running.find((r) => r.code === code);
   if (!rt) return null;
-  const end = ctx.periodEnd && ctx.periodEnd < to ? ctx.periodEnd : to;
+  const last = rt.end_date || ctx.periodEnd;
+  const end = last && last < to ? last : to;
   const entries = await loadEntries(db, branch.id, rt.start_date, end);
   const r = calc.runningTotal({
     entries, field: rt.field_key, startValue: rt.start_value, startDate: rt.start_date,
-    endTarget: rt.end_target === null ? null : Number(rt.end_target), endDate: ctx.periodEnd || end, asOf: end,
+    endTarget: rt.end_target === null ? null : Number(rt.end_target), endDate: last || end, asOf: end,
   });
   const who = await whoEntered(db, branch.id, [rt.field_key], rt.start_date, end);
   let runningSum = r.start;

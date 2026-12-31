@@ -11,6 +11,7 @@
   const ytdPct = v.ytdTargetBranches ? ytdBranches / v.ytdTargetBranches : null;
 %>
 <div class="daybar">
+  <% if (years.length > 1) { %><nav class="strip" aria-label="Choose a year"><% years.forEach(function (y) { %><a href="/sales?month=<%= y %>-<%= String(y) === today.slice(0, 4) ? today.slice(5, 7) : '12' %>" class="strip-pill<%= String(y) === String(v.year) ? ' is-current' : '' %>"<%- String(y) === String(v.year) ? ' aria-current="true"' : '' %>><%= y %></a><% }) %></nav><% } %>
   <nav class="strip week-strip" aria-label="Choose a month">
     <% months.forEach(function (m) { %>
       <a href="/sales?month=<%= m %><%= v.history && v.history.code !== 'TOTAL' ? '&chart=' + encodeURIComponent(v.history.code) : '' %>" class="strip-pill<%= m === month ? ' is-current' : '' %>"<%- m === month ? ' aria-current="true"' : '' %>><%= mName(m) %></a>

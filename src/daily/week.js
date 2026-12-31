@@ -12,6 +12,8 @@ const { buildScoreboard } = require('../scoreboard/data');
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const cleanLabel = (label) => label.replace(/\s*\(1\/0\)/, '');
 
+const { inPeriod } = require('../lib/period');
+
 async function sheetViewBranches(db) {
   const row = (await db.query("SELECT value FROM app_settings WHERE key = 'sheet_view_branches'")).rows[0];
   try { return row ? JSON.parse(row.value) : []; } catch { return []; }
@@ -32,11 +34,12 @@ async function loadWeekGrid(db, { branch, week, user, today, trackerStart, sheet
     db.query('SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
       [branch.id, week, calc.addDays(week, 6)]),
   ]);
+  fieldsRes.rows = fieldsRes.rows.filter((f) => inPeriod(f, week, calc.addDays(week, 6)));
   const entries = calc.indexEntries(entryRows.rows);
   const board = await buildScoreboard(db, { branch, weekStart: week, today, trackerStart });
   const boardRows = new Map([...board.top, ...board.groups.flatMap((g) => g.rows)].map((r) => [r.code, r]));
   const byField = new Map();
-  for (const m of measures) if (!byField.has(m.numerator_field)) byField.set(m.numerator_field, boardRows.get(m.code));
+  for (const m of measures.filter((x) => inPeriod(x, week, calc.addDays(week, 6)))) if (!byField.has(m.numerator_field)) byField.set(m.numerator_field, boardRows.get(m.code));
 
   const rowFor = (f) => {
     const fromSheet = sheetFields.has(f.key);

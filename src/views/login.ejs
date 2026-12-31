@@ -9,6 +9,7 @@
   <% if (error) { %><p class="alert alert-bad" role="alert"><%= error %></p><% } %>
 
   <% if (mode === 'branches') { %>
+    <% if (typeof newYear !== 'undefined' && newYear) { %><p class="ny-login" data-confetti="big" data-confetti-key="login-2027">Happy New Year 2027! <span aria-hidden="true">🎉</span></p><% } %>
     <h1>Where do you work?</h1>
     <div class="pick-list">
       <% branches.forEach(function (b) { %>

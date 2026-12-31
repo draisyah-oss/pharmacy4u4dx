@@ -48,7 +48,10 @@ function scoreboardRoutes(db, { now, trackerStart }) {
 
       const board = await buildScoreboard(db, { branch, weekStart: week, today, trackerStart: start });
       const yearCard = await sheetYearCard(db, { today, code: branch.code });
+      const wigText = await require('../wig/year').branchWigText(db, branch, board.asOf < week ? week : board.asOf);
+      const support = await require('./support').supportFor(db, { branch, month: board.month, asOf: board.asOf });
       res.render('scoreboard', {
+        wigText, support,
         title: `${branch.name} scoreboard`, branch, branches, board, fmt, today, yearCard,
         weeks: weeks.map((w) => ({ week: w, label: w === current ? 'This week' : fmt.weekLabel(w, calc.addDays(w, 6)), current: w === week })),
         canPickBranch: u.role === 'admin' || u.role === 'hq',

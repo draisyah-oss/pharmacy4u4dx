@@ -25,11 +25,20 @@
       <a class="button secondary" href="/scoreboard"><%= branch.code %> scoreboard</a>
     </nav>
   </header>
+  <%- include('partials/newyear', { NY: typeof NY !== 'undefined' ? NY : null }) %>
+  <% if (wins.length) { %>
+  <section class="cheer" aria-labelledby="mh-wins" data-confetti="small" data-confetti-key="wins-<%= today %>">
+    <h2 id="mh-wins"><span aria-hidden="true">🎉</span> Wins to celebrate</h2>
+    <ul>
+      <% wins.slice(0, 3).forEach(function (w) { %><li><a href="<%= w.href %>"><b><%= w.title %></b></a><% if (w.sub) { %> <span class="muted small">· <%= w.sub %></span><% } %></li><% }) %>
+    </ul>
+  </section>
+  <% } %>
 
   <div class="hd-row">
     <% if (s) { %>
       <%- include('partials/hd-wig', { k: (isManager ? 'Branch WIG' : 'Our WIG') + ' · ' + new Date(s.month + '-01T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long' }) + ' sales',
-           v: { mtd: s.mtd, target: s.monthTarget, pct: s.pct, paceTarget: s.paceTarget, perDay: s.perDay, daysLeft: s.daysLeft, status: s.status },
+           v: { mtd: s.mtd, target: s.monthTarget, pct: s.pct, paceTarget: s.paceTarget, perDay: s.perDay, daysLeft: s.daysLeft, status: s.status, daily: s.dailyTarget },
            href: '/scoreboard', extra: wig ? branch.code + ' WIG: ' + wig : '' }) %>
     <% } %>
     <section class="hd-card hd-commit" aria-labelledby="hd-commit-h">
@@ -113,14 +122,6 @@
   </a>
   <% } } %>
 
-  <% if (wins.length) { %>
-  <section class="hd-card hd-wins" aria-labelledby="mh-wins">
-    <h2 id="mh-wins" class="hd-k">🎉 Wins to celebrate</h2>
-    <ul class="hd-plain">
-      <% wins.slice(0, 3).forEach(function (w) { %><li><a href="<%= w.href %>"><b><%= w.title %></b><% if (w.sub) { %> <span class="muted small">· <%= w.sub %></span><% } %></a></li><% }) %>
-    </ul>
-  </section>
-  <% } %>
 
   <% if (H.hqMove) { %><%- include('partials/hqmove', { M: H.hqMove, canOpen: H.hqMoveOpen }) %><% } %>
   <%- include('partials/hd-news-line', { H: H }) %>

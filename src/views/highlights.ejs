@@ -16,6 +16,7 @@
       <a class="button secondary" href="/hq">HQ WIG</a>
     </nav>
   </header>
+  <%- include('partials/newyear', { NY: typeof NY !== 'undefined' ? NY : null }) %>
   <%- include('partials/hd-needs') %>
   <%- include('partials/hd-company', { H: hl, branches: null, links: false }) %>
   <% if (hl.hqMove) { %><%- include('partials/hqmove', { M: hl.hqMove, canOpen: hl.hqMoveOpen }) %><% } %>

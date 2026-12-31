@@ -1,0 +1,10 @@
+<%# 1 January welcome (src/home/newyear.js). Input: NY. The confetti is decoration only (public/js/celebrate.js). %>
+<% if (NY) { %>
+<section class="ny" aria-labelledby="ny-h" data-confetti="big">
+  <p class="ny-k">Day 1 of 365</p>
+  <h2 id="ny-h">Happy New Year <%= NY.year %>! <span aria-hidden="true">🎉</span></h2>
+  <p>A brand-new scoreboard for a brand-new year. Thank you for everything you gave in 2026 – let’s start this one together.</p>
+  <% if (NY.goal) { %><p class="ny-goal"><%= NY.who %> in January: <b><%= fmt.money(NY.goal) %></b><% if (NY.day) { %> – that’s <b><%= fmt.money(NY.day) %></b> a day<% } %></p><% } %>
+  <% if (NY.staff) { %><a class="button ny-btn" href="/daily">Put the first number of 2027 on the board</a><% } %>
+</section>
+<% } %>

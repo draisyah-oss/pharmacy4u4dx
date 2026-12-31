@@ -15,6 +15,7 @@ const calc = require('../calc');
 const fmt = require('../scoreboard/format');
 const { cleanText } = require('../weekly/access');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod, salesFieldsOf } = require('../lib/period');
 const { isTopMeasure } = require('../scoreboard/data');
 const { loadHqMeasures, loadHqEntries, show: hqShow } = require('../hq/data');
 const { weekMonth } = require('../lib/weeks');
@@ -52,7 +53,7 @@ async function branchMonth(db, { branch, month, today, trackerStart }) {
   const from = [calc.monthStart(month), trackerStart].sort().pop();
   const lastDay = calc.addDays(today, -1);
   const to = [calc.monthEnd(month), lastDay < from ? from : lastDay].sort()[0];
-  const measures = await loadMeasures(db, branch.id);
+  const measures = (await loadMeasures(db, branch.id)).filter((m) => inPeriod(m, calc.monthStart(month), calc.monthEnd(month)));
   const entries = calc.indexEntries((await db.query(
     'SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
     [branch.id, calc.monthStart(month), to])).rows);
@@ -79,7 +80,7 @@ async function branchMonth(db, { branch, month, today, trackerStart }) {
 
   // Sales for the month (incl. the sales before the tracker, as the scoreboard does).
   const baseline = (await db.query('SELECT * FROM branch_baselines WHERE branch_id = $1', [branch.id])).rows[0] || null;
-  const mtd = calc.mtdSales({ entries, fields: branch.total_sales_fields || [], asOf: to, baseline });
+  const mtd = calc.mtdSales({ entries, fields: salesFieldsOf(branch), asOf: to, baseline });
   const tgt = async (m) => {
     const r = (await db.query('SELECT total_sales_target FROM branch_month_targets WHERE branch_id = $1 AND month = $2', [branch.id, m])).rows[0];
     return r && r.total_sales_target !== null ? Number(r.total_sales_target) : null;
@@ -122,7 +123,7 @@ async function hqMonth(db, { month, today, trackerStart = null }) {
   for (let w = calc.weekStart(calc.monthStart(month)); w <= calc.monthEnd(month) && w <= calc.weekStart(today); w = calc.addDays(w, 7)) {
     if (weekMonth(w) === month && (!trackerStart || calc.addDays(w, 6) >= trackerStart)) weeks.push(w);
   }
-  const [measures, entries] = await Promise.all([loadHqMeasures(db), weeks.length ? loadHqEntries(db, weeks[0], weeks.at(-1)) : new Map()]);
+  const [measures, entries] = await Promise.all([loadHqMeasures(db, calc.monthStart(month), calc.monthEnd(month)), weeks.length ? loadHqEntries(db, weeks[0], weeks.at(-1)) : new Map()]);
   const people = (await db.query('SELECT id, name, role, sort_order FROM people WHERE branch_id IS NULL AND active ORDER BY sort_order')).rows;
   const target = (m) => { const t = m.targets[month]; return t === null || t === undefined ? null : Number(t); };
   const rows = measures.map((m) => {

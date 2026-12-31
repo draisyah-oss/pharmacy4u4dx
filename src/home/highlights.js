@@ -12,6 +12,7 @@ const calc = require('../calc');
 const fmt = require('../scoreboard/format');
 const { buildScoreboard } = require('../scoreboard/data');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod } = require('../lib/period');
 const { companySalesForWeek } = require('../group/company');
 const { cleanText } = require('../weekly/access');
 
@@ -129,7 +130,7 @@ async function wins(db, { today, trackerStart }) {
     const rated = rows.filter((r) => ['on_track', 'watch', 'off_track'].includes(r.week.status));
     teamHits.push({ code: b.code, name: b.name, on: rated.filter((r) => r.week.status === 'on_track').length, of: rated.length });
     // Streaks: daily sum targets of a person, days in a row on target up to yesterday.
-    const ms = (await loadMeasures(db, b.id)).filter((m) => m.target_per === 'day' && m.calc === 'sum' && m.owner_name && m.owner_name !== 'Team');
+    const ms = (await loadMeasures(db, b.id)).filter((m) => inPeriod(m, today) && m.target_per === 'day' && m.calc === 'sum' && m.owner_name && m.owner_name !== 'Team');
     if (ms.length) {
       const from = [trackerStart, calc.addDays(lastDay, -30)].sort().pop();
       const entries = calc.indexEntries((await db.query('SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3', [b.id, from, lastDay])).rows);
@@ -167,7 +168,7 @@ async function branchTargets(db, { branchCode, today, trackerStart }) {
   const month = calc.monthOf(today);
   const from = [calc.monthStart(month), trackerStart].sort().pop();
   const lastDay = calc.addDays(today, -1);
-  const measures = (await loadMeasures(db, branch.id)).filter((m) => m.kind !== 'WIG' && (isTopMeasure(m, branch) || m.kind === 'Lead')); // 3 Nov: the WIG is already in the hero – leads only
+  const measures = (await loadMeasures(db, branch.id)).filter((m) => inPeriod(m, today) && m.kind !== 'WIG' && (isTopMeasure(m, branch) || m.kind === 'Lead')); // 3 Nov: the WIG is already in the hero – leads only
   const entries = calc.indexEntries((await db.query('SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
     [branch.id, from, today])).rows);
   const per = { day: 'a day', week: 'a week', month: 'a month' };

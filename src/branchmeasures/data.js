@@ -9,6 +9,7 @@
 
 const calc = require('../calc');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod } = require('../lib/period');
 const { isTopMeasure } = require('../scoreboard/data');
 const { audit, parseOptional } = require('../admin/common');
 const { cleanText } = require('../weekly/access');
@@ -119,7 +120,7 @@ async function loadPage(db, { branch, today }) {
               WHERE c.branch_id = $1 AND c.status = 'Waiting' ORDER BY c.id`, [branch.id]),
   ]);
   const fieldLabel = new Map(fields.rows.map((f) => [f.key, f.label]));
-  const rows = measures.map((m) => ({
+  const rows = measures.filter((m) => inPeriod(m, today)).map((m) => ({
     id: m.id, code: m.code, label: m.label, owner: m.owner_name, kind: m.kind, unit: m.unit, calc: m.calc, targetPer: m.target_per,
     fieldKey: m.numerator_field, fieldLabel: fieldLabel.get(m.numerator_field) || '', tier: tierOf(m, branch),
     pct: isPct(m), busy: hasBusyDay(m), highDays: calc.highDaysLabel(m.high_days),

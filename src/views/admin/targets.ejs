@@ -7,8 +7,9 @@
 %>
 <main class="page admin">
   <%- include('../partials/branch-pick', { list, branch, hq, base: '/admin/targets', withHq: true }) %>
+  <nav class="strip" aria-label="Choose a year"><% [2026, 2027].concat(data.year > 2027 ? [data.year] : []).forEach(function (y) { %><a class="strip-pill<%= y === data.year ? ' is-current' : '' %>"<%- y === data.year ? ' aria-current="true"' : '' %> href="/admin/targets?branch=<%= hq ? 'HQ' : encodeURIComponent(branch.code) %>&year=<%= y %>"><%= y %></a><% }) %></nav>
   <h1>Targets <span class="muted"><%= hq ? 'HQ' : branch.name %></span></h1>
-  <p class="muted">Leave a box empty for “track only” (no status). Percent targets are typed as percent (45 = 45%). Changes show on the scoreboards straight away.</p>
+  <p class="muted">Leave a box empty for no target: 2026 shows “track only”, 2027 shows “Not set”. Percent targets are typed as percent (45 = 45%). Changes show on the scoreboards straight away.</p>
 
   <% if (errors.length) { %>
     <div class="alert alert-bad" role="alert"><p>Nothing was saved – fix these first:</p><ul><% errors.forEach(function (e) { %><li><%= e %></li><% }) %></ul></div>
@@ -16,6 +17,7 @@
 
   <form method="post" action="/admin/targets" class="admin-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="year" value="<%= data.year %>">
     <input type="hidden" name="branch" value="<%= hq ? 'HQ' : branch.code %>">
 
     <div class="table-wrap">
@@ -85,6 +87,17 @@
           </table>
         </div>
       <% } %>
+    <% } %>
+
+    <% if (data.support) { %>
+      <h2>Supporting numbers</h2>
+      <p class="muted">Not leads. Empty shows as “Not set”.</p>
+      <div class="table-wrap"><table class="admin-table">
+        <thead><tr><th></th><% data.months.forEach(function (m) { %><th class="n"><%= monthName(m) %></th><% }) %></tr></thead>
+        <tbody><% data.support.rows.forEach(function (r) { const cells = data.support.cells[r[0]] || {}; %>
+          <tr><th scope="row"><%= r[1] %></th><% data.months.forEach(function (mo) { %><td class="n"><input name="sp[<%= r[0] %>][<%= mo %>]" value="<%= show(cells[mo]) %>" inputmode="decimal" aria-label="<%= r[1] %> <%= mo %>"></td><% }) %></tr>
+        <% }) %></tbody>
+      </table></div>
     <% } %>
 
     <div class="savebar admin-savebar"><p class="savebar-note">Only changed boxes are saved, each one logged.</p><button class="button save" type="submit">Save targets</button></div>

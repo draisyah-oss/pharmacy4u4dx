@@ -69,6 +69,7 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
     const vm = /(?:^|;\s*)p4u_view=(desktop|phone)/.exec(req.headers.cookie || '');
     res.locals.viewMode = vm ? vm[1] : 'auto';
     res.locals.herePath = req.originalUrl;
+    res.locals.newYear = require('./home/newyear').isNewYear(calc.todayInMalaysia(now())); // login page, 1 January
     next();
   });
 
@@ -159,19 +160,30 @@ function createApp(db, { now = () => new Date(), salesSheet = null, inventoryDri
         const { loadBranch } = require('./daily/data');
         const branch = await loadBranch(db, req.user.branch_code);
         const page = await require('./home/mypage').buildMyPage(db, { user: req.user, branch, now, trackerStart: await trackerStart() });
-        return res.render('my-home', { title: 'Highlights', ...page, hl, fmt, navActive: 'home', ok: req.query.ok || null, err: req.query.err || null });
+        const NY = await require('./home/newyear').newYearCard(db, { today: page.today, branch });
+        return res.render('my-home', { NY, title: 'Highlights', ...page, hl, fmt, navActive: 'home', ok: req.query.ok || null, err: req.query.err || null });
       }
       const person = req.user.person_id ? (await db.query('SELECT name FROM people WHERE id = $1', [req.user.person_id])).rows[0] : null;
       const hi = { greeting: greeting(now()), name: person ? person.name : (req.user.is_super ? 'Dr Aisyah' : req.user.display_name) };
-      if (req.user.role === 'hq_staff') return res.render('highlights', { title: 'Highlights', hl, hi, fmt, navActive: 'home', ok: req.query.ok || null, err: req.query.err || null });
+      const NY = await require('./home/newyear').newYearCard(db, { today: calc.todayInMalaysia(now()) });
+      if (req.user.role === 'hq_staff') return res.render('highlights', { NY, title: 'Highlights', hl, hi, fmt, navActive: 'home', ok: req.query.ok || null, err: req.query.err || null });
       const today = calc.todayInMalaysia(now());
       const branches = (await db.query(
         `SELECT b.code, b.name,
            (SELECT count(*)::int FROM daily_entries e WHERE e.branch_id = b.id AND e.entry_date = $1) AS today_entries,
-           (SELECT count(*)::int FROM daily_fields f WHERE f.branch_id = b.id AND f.active) AS fields
+           (SELECT count(*)::int FROM daily_fields f WHERE f.branch_id = b.id AND f.active AND (f.start_date IS NULL OR f.start_date <= $1) AND (f.end_date IS NULL OR f.end_date >= $1)) AS fields
          FROM branches b WHERE b.active ORDER BY b.sort_order`, [today])).rows;
       const company = hl.wins.company;
-      res.render('home', { title: 'Highlights', branches, today, company, fmt, hl, hi, ok: req.query.ok || null, err: req.query.err || null });
+      res.render('home', { NY, title: 'Highlights', branches, today, company, fmt, hl, hi, ok: req.query.ok || null, err: req.query.err || null });
+    } catch (err) { next(err); }
+  });
+
+  // 31 Dec 2026 (change request 2): the year's WIGs – company, branches, departments.
+  app.get('/wigs', async (req, res, next) => {
+    try {
+      const today = calc.todayInMalaysia(now());
+      const year = Math.max(2027, Number(today.slice(0, 4)));
+      res.render('wigs', { title: `${year} WIGs`, year, fmt, wigs: await require('./wig/year').loadWigs(db, { year, today }) });
     } catch (err) { next(err); }
   });
 

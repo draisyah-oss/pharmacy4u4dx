@@ -3,18 +3,49 @@
 
 const { audit, parseOptional, num, sameNumber } = require('./common');
 const { highDaysLabel } = require('../calc');
+const { inPeriod } = require('../lib/period');
 
 // Percent measures are typed as 45 (%) and stored as 0.45.
 const isPercent = (m) => m.calc === 'ratio_percent' || m.calc === 'average_percent';
 const hqIsPercent = (m) => m.unit === '%';
 const toShown = (v, pct) => (v === null ? '' : String(Math.round((pct ? v * 100 : v) * 10000) / 10000));
 
-async function loadBranchTargets(db, branch) {
-  const months = (await db.query(
+const YEAR_MONTHS = (year) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+// The months shown for one year: from 2027 always January–December, so a new year can be filled in;
+// 2026 keeps the months it had.
+const monthsFor = (all, year) => (!year ? all : year >= 2027 ? YEAR_MONTHS(year) : all.filter((m) => m.startsWith(`${year}-`)));
+const SUPPORT = [['customers', 'Customers a day'], ['basket', 'Average basket (RM)'], ['regular_visits', 'Regular customers’ visits a month']];
+const supportCells = async (db, branchId) => {
+  const out = {};
+  for (const r of (await db.query('SELECT code, month, target FROM support_targets WHERE COALESCE(branch_id, 0) = $1', [branchId || 0])).rows) (out[r.code] ||= {})[r.month.trim()] = num(r.target);
+  return out;
+};
+
+async function saveSupport(tx, { branchId, label, months, codes, body, user, errors }) {
+  let changes = 0;
+  const current = await supportCells(tx, branchId);
+  for (const code of codes) for (const month of months) {
+    const typed = body.sp && body.sp[code] ? body.sp[code][month] : undefined;
+    if (typed === undefined) continue;
+    const p = parseOptional(typed);
+    if (p.error) { errors.push(`${code} (${month}): ${p.error}`); continue; }
+    const old = (current[code] || {})[month] ?? null;
+    if (sameNumber(old, p.value)) continue;
+    await tx.query('DELETE FROM support_targets WHERE COALESCE(branch_id, 0) = $1 AND code = $2 AND month = $3', [branchId || 0, code, month]);
+    if (p.value !== null) await tx.query('INSERT INTO support_targets (branch_id, code, month, target) VALUES ($1, $2, $3, $4)', [branchId, code, month, p.value]);
+    await audit(tx, user, 'update', 'support_targets', `${label} ${code} ${month}`, old, p.value);
+    changes++;
+  }
+  return changes;
+}
+
+async function loadBranchTargets(db, branch, year = null) {
+  const months = monthsFor((await db.query(
     'SELECT DISTINCT month FROM branch_month_targets WHERE branch_id = $1 UNION SELECT DISTINCT t.month FROM measure_targets t JOIN measures m ON m.id = t.measure_id WHERE m.branch_id = $1 ORDER BY 1',
-    [branch.id])).rows.map((r) => r.month.trim());
+    [branch.id])).rows.map((r) => r.month.trim()), year);
   const measures = (await db.query(
-    'SELECT * FROM measures WHERE branch_id = $1 ORDER BY active DESC, sort_order', [branch.id])).rows;
+    'SELECT * FROM measures WHERE branch_id = $1 ORDER BY active DESC, sort_order', [branch.id])).rows
+    .filter((m) => !year || inPeriod(m, `${year}-01-01`, `${year}-12-31`)).filter((m) => !year || year < 2027 || m.active);
   const targets = (await db.query(
     'SELECT t.* FROM measure_targets t JOIN measures m ON m.id = t.measure_id WHERE m.branch_id = $1', [branch.id])).rows;
   const byMeasure = {};
@@ -35,18 +66,20 @@ async function loadBranchTargets(db, branch) {
         return [mo, { target: toShown(c.target, isPercent(m)), weekend: toShown(c.weekend, false) }];
       })),
     })),
-    totals, running,
+    totals, running: running.filter((r) => !year || !r.end_date || r.end_date >= `${year}-01-01`), year,
+    support: year >= 2027 ? { rows: SUPPORT, cells: await supportCells(db, branch.id) } : null,
   };
 }
 
-async function loadHqTargets(db) {
-  const months = (await db.query('SELECT DISTINCT month FROM hq_measure_targets ORDER BY 1')).rows.map((r) => r.month.trim());
-  const measures = (await db.query('SELECT * FROM hq_measures ORDER BY active DESC, sort_order')).rows;
+async function loadHqTargets(db, year = null) {
+  const months = monthsFor((await db.query('SELECT DISTINCT month FROM hq_measure_targets ORDER BY 1')).rows.map((r) => r.month.trim()), year);
+  const measures = (await db.query('SELECT * FROM hq_measures ORDER BY active DESC, sort_order')).rows
+    .filter((m) => !year || (inPeriod(m, `${year}-01-01`, `${year}-12-31`) && (year < 2027 || m.active)));
   const targets = (await db.query('SELECT * FROM hq_measure_targets')).rows;
   const company = Object.fromEntries((await db.query('SELECT month, total_sales_target FROM company_month_targets')).rows
     .map((r) => [r.month.trim(), num(r.total_sales_target)]));
   return {
-    months, company,
+    months, company, year, support: year >= 2027 ? { rows: [['b2b', 'B2B sales a month (RM, MYA Clinic)']], cells: await supportCells(db, null) } : null,
     measures: measures.map((m) => ({
       ...m, pct: hqIsPercent(m),
       cells: Object.fromEntries(months.map((mo) => {
@@ -59,10 +92,10 @@ async function loadHqTargets(db) {
 
 // body: t[m<measureId>][month], w[m<measureId>][month], bt[month][total|ytd], rt[r<id>][start|end]
 // (ids get a letter in front: the form parser turns small number keys into lists and loses them)
-async function saveBranchTargets(db, { branch, body, user }) {
+async function saveBranchTargets(db, { branch, body, user, year = null }) {
   const errors = [];
   let changes = 0;
-  const current = await loadBranchTargets(db, branch);
+  const current = await loadBranchTargets(db, branch, year);
 
   await db.transaction(async (tx) => {
     for (const m of current.measures) {
@@ -116,6 +149,8 @@ async function saveBranchTargets(db, { branch, body, user }) {
       if (!sameNumber(old.ytd, py.value)) { await audit(tx, user, 'update', 'branch_month_targets', `${branch.code} ${month} YTD target`, old.ytd, py.value); changes++; }
     }
 
+    if (current.support) changes += await saveSupport(tx, { branchId: branch.id, label: branch.code, months: current.months, codes: SUPPORT.map((s) => s[0]), body, user, errors });
+
     for (const rt of current.running) {
       const typed = body.rt && body.rt[`r${rt.id}`];
       if (!typed) continue;
@@ -136,10 +171,10 @@ async function saveBranchTargets(db, { branch, body, user }) {
   return errors.length ? { errors, changes: 0 } : { errors: [], changes };
 }
 
-async function saveHqTargets(db, { body, user }) {
+async function saveHqTargets(db, { body, user, year = null }) {
   const errors = [];
   let changes = 0;
-  const current = await loadHqTargets(db);
+  const current = await loadHqTargets(db, year);
   await db.transaction(async (tx) => {
     for (const m of current.measures) {
       for (const month of current.months) {
@@ -158,6 +193,7 @@ async function saveHqTargets(db, { body, user }) {
         changes++;
       }
     }
+    if (current.support) changes += await saveSupport(tx, { branchId: null, label: 'Company', months: current.months, codes: ['b2b'], body, user, errors });
     // Company sales target (all branches + B2B), per month.
     for (const month of current.months) {
       const typed = body.ct ? body.ct[month] : undefined;

@@ -12,6 +12,7 @@
 const calc = require('../calc');
 const fmt = require('../scoreboard/format');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod, salesFieldsOf } = require('../lib/period');
 const { isTopMeasure } = require('../scoreboard/data');
 const { weekMonth } = require('../lib/weeks');
 const { b2bWeeksFor, companyTarget } = require('../group/company');
@@ -49,7 +50,7 @@ async function branchSummary(db, { branch, month, weeks, to, trackerStart }) {
   const from = [calc.monthStart(month), trackerStart].sort().pop();
   const loadFrom = weeks.length ? [weeks[0], from].sort()[0] : from;
   const loadTo = weeks.length ? [calc.addDays(weeks.at(-1), 6), to].sort()[0] : to;
-  const measures = await loadMeasures(db, branch.id);
+  const measures = (await loadMeasures(db, branch.id)).filter((m) => inPeriod(m, calc.monthStart(month), calc.monthEnd(month)));
   const entries = calc.indexEntries((await db.query(
     'SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
     [branch.id, [loadFrom, calc.monthStart(month)].sort()[0], [loadTo, to].sort().pop()])).rows);
@@ -78,7 +79,7 @@ async function branchSummary(db, { branch, month, weeks, to, trackerStart }) {
 
   // Sales: month vs target; each week's till sales.
   const baseline = (await db.query('SELECT * FROM branch_baselines WHERE branch_id = $1', [branch.id])).rows[0] || null;
-  const fields = branch.total_sales_fields || [];
+  const fields = salesFieldsOf(branch);
   const mtd = calc.mtdSales({ entries, fields, asOf: to, baseline });
   const tgt = (await db.query('SELECT total_sales_target FROM branch_month_targets WHERE branch_id = $1 AND month = $2', [branch.id, month])).rows[0];
   const target = tgt && tgt.total_sales_target !== null ? Number(tgt.total_sales_target) : null;
@@ -257,7 +258,7 @@ async function buildMonth(db, { month, today, trackerStart, show }) {
         const ents = calc.indexEntries((await db.query('SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
           [b.id, calc.monthStart(prev), calc.monthEnd(prev)])).rows);
         const base = (await db.query('SELECT * FROM branch_baselines WHERE branch_id = $1', [b.id])).rows[0] || null;
-        ptotal += calc.mtdSales({ entries: ents, fields: b.total_sales_fields || [], asOf: calc.monthEnd(prev), baseline: base }).total;
+        ptotal += calc.mtdSales({ entries: ents, fields: salesFieldsOf(b), asOf: calc.monthEnd(prev), baseline: base }).total;
       }
       ptotal += (await b2bWeeksFor(db, prev, calc.monthEnd(prev))).reduce((a, w) => a + w.value, 0);
       prevPct = calc.percentOf(ptotal, pt);

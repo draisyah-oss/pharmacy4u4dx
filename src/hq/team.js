@@ -185,8 +185,8 @@ const SLOT_KEYS = { 1: 'c', 2: 'c2' };
 // Change request #7 (14 Dec, CEO): "To move" offers only the current WIG lead measures (the person's HQ
 // measures and their extra aims) – no project milestones (Projects menu removed 9 Nov / 14 Dec) and no
 // Classroom aims (Classroom on hold).
-async function movesFor(db, person) {
-  const measures = (await db.query('SELECT label FROM hq_measures WHERE active AND (person_id = $1 OR owner_name = $2) ORDER BY sort_order', [person.id, person.name])).rows.map((r) => r.label);
+async function movesFor(db, person, day = calc.todayInMalaysia(new Date())) {
+  const measures = (await db.query('SELECT label FROM hq_measures WHERE active AND (person_id = $1 OR owner_name = $2) AND (start_date IS NULL OR start_date <= $3) AND (end_date IS NULL OR end_date >= $3) ORDER BY sort_order', [person.id, person.name, day])).rows.map((r) => r.label);
   let extra = [];
   const row = (await db.query("SELECT value FROM app_settings WHERE key = 'hq_extra_moves'")).rows[0];
   if (row) { try { extra = JSON.parse(row.value)[person.name] || []; } catch { extra = []; } }
@@ -237,7 +237,7 @@ async function saveCommitments(db, user, { week, body, people }) {
         if (nowSig !== origSig) { errors[ek] = `Changed by someone else since you opened this page – it now says “${stored ? stored.commitment : '(empty)'}”. Reload and try again.`; continue; }
       }
       // A "To move" kept from before (e.g. a project item no longer on the list) can stay as it was.
-      if (moves && !(await movesFor(db, p)).includes(moves) && !(stored && stored.moves === moves)) { errors[ek] = 'Pick what it moves from the list.'; continue; }
+      if (moves && !(await movesFor(db, p, week)).includes(moves) && !(stored && stored.moves === moves)) { errors[ek] = 'Pick what it moves from the list.'; continue; }
       if (by && !isRealDate(by)) { errors[ek] = 'By when: pick a real date.'; continue; }
       plans.push({ type: 'commit', person: p, slot: Number(slot), text: text.value, moves, by });
     }

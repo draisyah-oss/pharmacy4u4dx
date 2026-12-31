@@ -30,7 +30,7 @@
       <% } else if (board.asOf < board.weekEnd) { %>Counted to <%= fmtDate(board.asOf) %>. Week targets are for the days so far.
       <% } else { %>Full week, Monday to Sunday.<% } %>
     </p>
-    <p class="board-wig"><%= branch.wig %></p>
+    <% if (wigText) { %><p class="board-wig"><%= wigText %></p><% } %>
   </header>
 
   <section class="sales" aria-label="Total branch sales">
@@ -50,6 +50,7 @@
     </div>
     <dl class="sales-facts">
       <div><dt>Needed per day</dt><dd><a href="<%= salesMtdHref %>" data-trace><%= s.perDay === null ? '–' : (s.perDay === 0 ? 'Target reached' : fmt.money(s.perDay)) %></a><% if (s.daysLeft && s.perDay) { %><span class="dd-note">for the last <%= s.daysLeft %> days</span><% } %></dd></div>
+      <% if (s.dailyTarget) { %><div><dt>Daily target</dt><dd><%= fmt.money(s.dailyTarget) %><span class="dd-note">month target ÷ days in the month</span></dd></div><% } %>
       <div><dt>This week</dt><dd><a href="<%= salesWeekHref %>" data-trace><%= fmt.money(s.weekTotal) %></a></dd></div>
     </dl>
     <div class="trace-slot" hidden></div>
@@ -65,6 +66,18 @@
     <div class="m-head" aria-hidden="true"><span></span><span>Week</span><span>Month to date</span></div>
     <% board.top.forEach(function (row) { %><%- include('partials/measure-row', { row, board, fmt, branchQs }) %><% }) %>
   </section>
+
+  <% if (support) { %>
+    <section class="group" aria-labelledby="sup-h">
+      <h2 id="sup-h">Supporting numbers <span class="group-role">not extra leads</span></h2>
+      <div class="table-wrap"><table class="admin-table">
+        <thead><tr><th scope="col">Number</th><th scope="col" class="n">So far</th><th scope="col" class="n"><%= monthName %> goal</th></tr></thead>
+        <tbody><% support.forEach(function (x) { const sh = function (n) { return x.money ? fmt.money(n) : fmt.number(n, 0); }; %>
+          <tr><th scope="row"><%= x.label %></th><td class="n"><%= x.now === null ? '–' : sh(x.now) %></td><td class="n"><%= x.goal === null ? 'Not set' : sh(x.goal) %></td></tr>
+        <% }) %></tbody>
+      </table></div>
+    </section>
+  <% } %>
 
   <% if (board.running.length) { %>
     <section class="group" aria-labelledby="run-h">

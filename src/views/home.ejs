@@ -16,6 +16,7 @@
       <% if (user.role === 'admin') { %><a class="button secondary" href="/admin">Admin</a><% } %>
     </nav>
   </header>
+  <%- include('partials/newyear', { NY: typeof NY !== 'undefined' ? NY : null }) %>
   <%- include('partials/hd-needs') %>
   <%- include('partials/hd-company', { H: hl, branches: branches, links: true }) %>
   <% if (hl.hqMove) { %><%- include('partials/hqmove', { M: hl.hqMove, canOpen: hl.hqMoveOpen }) %><% } %>

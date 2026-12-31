@@ -1,0 +1,25 @@
+/* 31 Dec 2026 (CEO: "make 4DX interesting to fill in; if they achieve, show the excitement"). */
+.ny { background: linear-gradient(135deg, #003a88, #004aad 55%, #1f7ae0); color: #fff; border-radius: var(--radius-card, 18px); padding: 22px 20px; }
+.ny h2 { margin: 2px 0 8px; font-size: 1.7rem; line-height: 1.2; color: #fff; }
+.ny p { margin: 0 0 10px; max-width: 60ch; }
+.ny .ny-k { margin: 0; font-weight: 700; color: #ffe08a; }
+.ny-goal { font-size: 1.1rem; }
+.ny .ny-btn { background: #ffd34d; color: #10264d; border-color: #ffd34d; }
+.ny-login { color: #fff; text-align: center; font-size: 1.35rem; font-weight: 700; margin: 0 0 14px; }
+.cheer { background: #fff7db; border: 1px solid #f0d37a; border-radius: var(--radius-card, 18px); padding: 14px 18px; }
+.cheer h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.cheer ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.fillbox { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; margin: 12px 0; }
+.fillbox-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.fillbox-top b { font-size: 1.05rem; }
+.fillbox-bar { height: 14px; border-radius: 999px; background: #e3e8f1; overflow: hidden; margin: 8px 0 4px; }
+.fillbox-bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--brand, #004aad); transition: width .4s ease; }
+.fillbox.is-full .fillbox-bar span { background: var(--good, #187a3d); }
+.fillbox p { margin: 0; }
+.streak { font-weight: 700; color: #9a3412; }
+.confetti-layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+.cheer-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 61; background: #10264d; color: #fff; border-radius: 999px; padding: 12px 20px; font-weight: 700; max-width: calc(100vw - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.25); text-align: center; }
+@keyframes cheer-pop { 0% { transform: scale(1); } 40% { transform: scale(1.02); } 100% { transform: scale(1); } }
+.field.is-hit { animation: cheer-pop .5s ease; }
+@media (prefers-reduced-motion: reduce) { .field.is-hit { animation: none; } .fillbox-bar span { transition: none; } }
+@media print { .confetti-layer, .cheer-toast { display: none; } }

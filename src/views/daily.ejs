@@ -13,7 +13,7 @@
     const h = f.hint;
     if (!h) return '';
     const show = (n) => h.money ? money(n) : num(n);
-    if (h.kind === 'track') return 'No target this month';
+    if (h.kind === 'track') return date >= '2027-01-01' ? 'Target: Not set' : 'No target this month';
     if (h.kind === 'ratio') return 'Target ' + Math.round(h.target * 100) + '%';
     if (h.kind === 'pct') return 'Target above ' + Math.round(h.target * 100) + '%';
     if (h.kind === 'perday') return 'Target ' + num(h.target) + ' on storefront days';
@@ -92,6 +92,14 @@
       <a href="/daily/week?show=<%= show %><%= branchQs %>" class="strip-pill">Week sheet view →</a>
     </nav>
   <% } %>
+  <% if (editable) { %>
+  <section class="fillbox" data-fillbox aria-label="How much is filled in">
+    <div class="fillbox-top"><b data-fill-text><%= cards.reduce(function (a, c) { return a + c.filled; }, 0) %> of <%= cards.reduce(function (a, c) { return a + c.fields.length; }, 0) %> boxes filled in</b>
+      <% if (streak >= 2) { %><span class="streak"><span aria-hidden="true">🔥</span> <%= streak %> days in a row filled in at <%= branch.code %></span><% } %></div>
+    <div class="fillbox-bar" aria-hidden="true"><span data-fill-bar></span></div>
+    <p class="muted small" data-fill-note></p>
+  </section>
+  <% } %>
   <nav class="people" aria-label="Jump to a person">
     <% cards.forEach(function (c) { %>
       <a href="#<%= c.id %>" class="people-chip<%= c.isMe ? ' is-me' : '' %>" data-chip="<%= c.id %>"><%= c.name %> <span class="chip-count"><%= c.filled %>/<%= c.fields.length %></span></a>
@@ -160,6 +168,6 @@
     <% } %>
   </form>
 </main>
-<script src="/js/daily.js?v=8" defer></script>
+<script src="/js/daily.js?v=9" defer></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
 const calc = require('../calc');
 const fmt = require('../scoreboard/format');
 const { loadMeasures } = require('../daily/data');
+const { inPeriod } = require('../lib/period');
 const { buildScoreboard } = require('../scoreboard/data');
 
 // Short original lines, one a day (rotates by date).
@@ -43,13 +44,16 @@ async function buildMyPage(db, { user, branch, now, trackerStart }) {
   const person = user.person_id ? (await db.query('SELECT id, name, role FROM people WHERE id = $1', [user.person_id])).rows[0] : null;
   const isManager = user.role === 'branch_manager';
 
-  const [measures, boardThis, boardLast] = await Promise.all([
+  const [allMeasures, boardThis, boardLast] = await Promise.all([
     loadMeasures(db, branch.id),
     buildScoreboard(db, { branch, weekStart: week, today, trackerStart }),
     lastWeek >= calc.weekStart(trackerStart) ? buildScoreboard(db, { branch, weekStart: lastWeek, today, trackerStart }) : null,
   ]);
   const rowsOf = (b) => (b ? new Map([...b.top, ...b.groups.flatMap((g) => g.rows)].map((r) => [r.code, r])) : new Map());
-  const thisRows = rowsOf(boardThis); const lastRows = rowsOf(boardLast);
+  const measures = allMeasures.filter((m) => inPeriod(m, today));
+  const thisRows = rowsOf(boardThis);
+  for (const m of allMeasures) if (!inPeriod(m, today)) thisRows.delete(m.code); // ended (2026) measures
+  const lastRows = rowsOf(boardLast);
   const from = [trackerStart, calc.addDays(today, -60)].sort().pop();
   const entries = calc.indexEntries((await db.query(
     'SELECT entry_date, field_key, value FROM daily_entries WHERE branch_id = $1 AND entry_date BETWEEN $2 AND $3',
@@ -182,7 +186,7 @@ async function buildMyPage(db, { user, branch, now, trackerStart }) {
     greeting: greeting(at), name: person ? person.name : user.display_name, branch, isManager,
     line: LINES[dayIndex % LINES.length],
     wins: wins.slice(0, 5), shoutouts, myMeasures, team, weekStart: week, focus, myCommit, teamFocus, enteredToday, today,
-    wig: branch.wig || null, sales: s, onTrackMine: mine.filter((m) => (thisRows.get(m.code) || {}).week?.status === 'on_track').length,
+    wig: await require('../wig/year').branchWigText(db, branch, today), sales: s, onTrackMine: mine.filter((m) => (thisRows.get(m.code) || {}).week?.status === 'on_track').length,
     mineCount: mine.filter((m) => ['on_track', 'watch', 'off_track'].includes((thisRows.get(m.code) || {}).week?.status)).length,
   };
 }

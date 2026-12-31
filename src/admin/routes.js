@@ -4,6 +4,7 @@
 const express = require('express');
 const { requireAdmin, back } = require('./common');
 const { loadBranch } = require('../daily/data');
+const calc = require('../calc');
 const T = require('./targets');
 const P = require('./people');
 const M = require('./measures');
@@ -36,20 +37,24 @@ function adminRoutes(db, { now, salesSheet }) {
   }));
 
   // ── Targets ──
+  // One year at a time: 2026, or 2027 on (this year unless asked).
+  const targetYear = (v) => (/^20(2[6-9]|3\d)$/.test(String(v || '')) ? Number(v) : Math.max(2026, Number(calc.todayInMalaysia(now()).slice(0, 4))));
   router.get('/admin/targets', wrap(async (req, res) => {
     const { list, branch, hq } = await pick(req, { allowHq: true });
-    const data = hq ? await T.loadHqTargets(db) : await T.loadBranchTargets(db, branch);
+    const year = targetYear(req.query.year);
+    const data = hq ? await T.loadHqTargets(db, year) : await T.loadBranchTargets(db, branch, year);
     res.render('admin/targets', { title: 'Targets', list, branch, hq, data, ...flash(req), errors: [] });
   }));
   router.post('/admin/targets', wrap(async (req, res) => {
     const hq = req.body.branch === 'HQ';
     const branch = hq ? null : await loadBranch(db, req.body.branch);
     if (!hq && !branch) return back(res, '/admin/targets', { err: 'Pick a branch.' });
-    const result = hq ? await T.saveHqTargets(db, { body: req.body, user: req.user })
-      : await T.saveBranchTargets(db, { branch, body: req.body, user: req.user });
-    const path = `/admin/targets?branch=${hq ? 'HQ' : encodeURIComponent(branch.code)}`;
+    const year = targetYear(req.body.year);
+    const result = hq ? await T.saveHqTargets(db, { body: req.body, user: req.user, year })
+      : await T.saveBranchTargets(db, { branch, body: req.body, user: req.user, year });
+    const path = `/admin/targets?branch=${hq ? 'HQ' : encodeURIComponent(branch.code)}${req.body.year ? `&year=${year}` : ''}`;
     if (result.errors.length) {
-      const data = hq ? await T.loadHqTargets(db) : await T.loadBranchTargets(db, branch);
+      const data = hq ? await T.loadHqTargets(db, year) : await T.loadBranchTargets(db, branch, year);
       // Show what was typed, not what's stored, so nothing has to be typed twice.
       for (const m of data.measures) {
         for (const mo of data.months) {

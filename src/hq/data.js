@@ -6,16 +6,18 @@
 const calc = require('../calc');
 const { audit, parseOptional } = require('../admin/common');
 const { weekMonth, trendWeeks } = require('../lib/weeks');
+const { inPeriod } = require('../lib/period');
 
 const obj = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 const isPercent = (m) => m.unit === '%';
 
-async function loadHqMeasures(db) {
+// from / to: only the measures that counted in that period (2026 ones end on 31 Dec 2026).
+async function loadHqMeasures(db, from = null, to = from) {
   const { rows } = await db.query(
     `SELECT m.*, COALESCE(json_object_agg(t.month, t.target) FILTER (WHERE t.month IS NOT NULL), '{}') AS targets
      FROM hq_measures m LEFT JOIN hq_measure_targets t ON t.hq_measure_id = m.id
      WHERE m.active GROUP BY m.id ORDER BY m.sort_order, m.id`);
-  return rows.map((m) => ({ ...m, targets: obj(m.targets) }));
+  return rows.filter((m) => !from || inPeriod(m, from, to)).map((m) => ({ ...m, targets: obj(m.targets) }));
 }
 
 async function loadHqEntries(db, from, to) {
@@ -57,7 +59,7 @@ function evaluate(m, entry, week) {
 
 // The input page: every measure with this week's entry and target.
 async function loadHqWeek(db, { week, user }) {
-  const [measures, entries] = await Promise.all([loadHqMeasures(db), loadHqEntries(db, week, week)]);
+  const [measures, entries] = await Promise.all([loadHqMeasures(db, week, calc.addDays(week, 6)), loadHqEntries(db, week, week)]);
   return measures.map((m) => {
     const entry = entries.get(`${week}|${m.id}`) || null;
     return { ...m, entry, target: targetFor(m, week), result: evaluate(m, entry, week), canEdit: canEditMeasure(user, m) };
@@ -95,7 +97,7 @@ function parseEntry(m, valueText, totalText) {
 
 // Returns { errors } (by measure id) or { saved }.
 async function saveHqWeek(db, user, week, body) {
-  const measures = (await loadHqMeasures(db)).filter((m) => canEditMeasure(user, m));
+  const measures = (await loadHqMeasures(db, week, calc.addDays(week, 6))).filter((m) => canEditMeasure(user, m));
   const v = body.v || {};
   const t = body.t || {};
   const errors = {};
@@ -140,7 +142,7 @@ async function saveHqWeek(db, user, week, body) {
 // HQ scoreboard: the chosen week per measure plus a trend over the last 12 weeks.
 async function buildHqScoreboard(db, { week, trackerStart }) {
   const weeks = trendWeeks(trackerStart, week, 12);
-  const [measures, entries] = await Promise.all([loadHqMeasures(db), loadHqEntries(db, weeks[0], week)]);
+  const [measures, entries] = await Promise.all([loadHqMeasures(db, week, calc.addDays(week, 6)), loadHqEntries(db, weeks[0], week)]);
   const rows = measures.map((m) => {
     const entry = entries.get(`${week}|${m.id}`) || null;
     return {

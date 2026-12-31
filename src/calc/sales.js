@@ -11,7 +11,8 @@ function branchSales({ entries, fields, from, to }) {
   const days = dateRange(from, to).map((date) => {
     const byField = {};
     let total = 0;
-    for (const f of fields) {
+    // fields can depend on the day (src/lib/period.js salesFieldsOf) – 2027 counts other boxes than 2026.
+    for (const f of (typeof fields === 'function' ? fields(date) : fields)) {
       const v = entries.get(date, f);
       byField[f] = v;
       total += v === null ? 0 : v;

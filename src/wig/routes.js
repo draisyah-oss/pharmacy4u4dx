@@ -39,7 +39,7 @@ function wigRoutes(db, { now, trackerStart }) {
       if (!ctx) return message(res, 403, 'My week', 'My week is for branch staff and managers – your login isn’t linked to a branch person.');
       const [current, last, measures, myMeasures] = await Promise.all([
         loadWeek(db, ctx.branch.id, ctx.week), loadWeek(db, ctx.branch.id, ctx.prev), buildMeasureLabels(db, ctx.branch.id),
-        db.query('SELECT label FROM measures WHERE branch_id = $1 AND active AND person_id = $2 ORDER BY sort_order', [ctx.branch.id, ctx.person.id]),
+        db.query('SELECT label FROM measures WHERE branch_id = $1 AND active AND person_id = $2 AND (start_date IS NULL OR start_date <= $3) AND (end_date IS NULL OR end_date >= $3) ORDER BY sort_order', [ctx.branch.id, ctx.person.id, ctx.week]),
       ]);
       const mine = current.find((c) => c.person_id === ctx.person.id) || null;
       res.render('my-week', {

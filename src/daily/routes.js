@@ -75,7 +75,9 @@ function dailyRoutes(db, { now, trackerStart, salesSheet }) {
         [branch.id, calc.weekStart(today), req.user.person_id])).rows[0] || { none: true };
     }
     const tallyButtons = await tally.tallyOn(db, branch.code);
+    const streak = await require('../home/newyear').fillStreak(db, { branchId: branch.id, today });
     res.status(extra.status || 200).render('daily', {
+      streak,
       myCommit, sheetView, show, hiddenBoxes, tallyButtons,
       oosItems, of: oosFormat, oosLink: `/oos${req.user.role === 'admin' || req.user.role === 'hq' ? `?branch=${encodeURIComponent(branch.code)}` : ''}`,
       oosCanReport: oosData.canReport(req.user, branch),

@@ -1,0 +1,104 @@
+// 31 Dec 2026: the 2027 plan (change requests 1 and 2), the New Year welcome and the celebrations.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createDb } = require('../../src/db');
+const { prepareDatabase } = require('../../src/db/setup');
+const { createApp } = require('../../src/app');
+const { year2027Once } = require('../../src/db/year2027');
+const { loadBranch } = require('../../src/daily/data');
+const { inPeriod } = require('../../src/lib/period');
+
+process.env.ADMIN_PASSWORD = 'admin-pass-1';
+let db; let server; let base; let clock = '2027-01-01T09:00:00+08:00';
+const jar = new Map();
+async function hit(path, { method = 'GET', form = null } = {}) {
+  const res = await fetch(base + path, { method, redirect: 'manual', headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) }, body: form ? new URLSearchParams(form).toString() : undefined });
+  for (const c of res.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar.set(k, v); }
+  return { status: res.status, text: await res.text(), location: res.headers.get('location') };
+}
+const csrf = (t) => (t.match(/name="_csrf" value="([^"]+)"/) || [])[1];
+
+test.before(async () => {
+  db = await createDb({ url: '', localDir: 'memory' });
+  await prepareDatabase(db, { log: () => {} });
+  const app = createApp(db, { now: () => new Date(clock) });
+  await new Promise((ok) => { server = app.listen(0, ok); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  const page = await hit('/login?mode=password');
+  const r = await hit('/login/password', { method: 'POST', form: { _csrf: csrf(page.text), username: 'admin', password: 'admin-pass-1' } });
+  assert.equal(r.status, 302);
+  assert.doesNotMatch(r.location, /login/, r.location);
+});
+test.after(async () => { server.close(); await db.close(); });
+
+test('targets: every branch, month and year total is the approved one', async () => {
+  const rows = (await db.query("SELECT b.code, trim(t.month) AS month, t.total_sales_target AS v, t.ytd_target_month_end AS y FROM branch_month_targets t JOIN branches b ON b.id = t.branch_id WHERE t.month LIKE '2027-%'")).rows;
+  assert.equal(rows.length, 60);
+  const year = {}; const month = {};
+  for (const r of rows) { year[r.code] = (year[r.code] || 0) + Number(r.v); month[r.month] = (month[r.month] || 0) + Number(r.v); if (r.month === '2027-12') assert.equal(Number(r.y), { WM: 987000, JH: 954000, BR: 717000, Bangi: 744000, Ampang: 540000 }[r.code]); }
+  assert.deepEqual(year, { WM: 987000, JH: 954000, BR: 717000, Bangi: 744000, Ampang: 540000 });
+  const company = (await db.query("SELECT trim(month) AS month, total_sales_target AS v FROM company_month_targets WHERE month LIKE '2027-%'")).rows;
+  assert.equal(company.reduce((a, r) => a + Number(r.v), 0), 4002000);
+  for (const r of company) assert.equal(Number(r.v), month[r.month] + 5000, r.month);
+});
+
+test('2026 closes, nothing is deleted; running it again changes nothing', async () => {
+  const open = (await db.query('SELECT b.code AS b, m.* FROM measures m JOIN branches b ON b.id = m.branch_id WHERE m.active')).rows;
+  const on = (d) => open.filter((m) => inPeriod(m, d));
+  assert.ok(on('2026-12-28').length > on('2027-01-04').length + 20);
+  assert.ok(on('2027-01-04').every((m) => m.calc === 'sum' && m.unit === 'RM'), on('2027-01-04').map((m) => `${m.b} ${m.code}`).join());
+  assert.equal((await db.query("SELECT code FROM hq_measures WHERE active AND (end_date IS NULL OR end_date >= '2027-01-04')")).rows.map((r) => r.code).join(), 'b2b');
+  assert.equal(await year2027Once(db), false);
+});
+
+test('Bangi: BN online and bulk count in 2026, not from 1 January 2027', async () => {
+  const { salesFieldsOf } = require('../../src/lib/period');
+  const f = salesFieldsOf(await loadBranch(db, 'Bangi'));
+  assert.ok(f('2026-12-31').includes('bulk'));
+  assert.deepEqual([...f('2027-01-01')].sort(), ['grab', 'walkin', 'zakat']);
+});
+
+test('1 January: welcome on the first page and the login page, gone on 2 January', async () => {
+  assert.match((await hit('/')).text, /Happy New Year 2027[\s\S]*296,000/);
+  const cookies = new Map(jar); jar.clear();
+  assert.match((await hit('/login')).text, /Happy New Year 2027/);
+  jar.clear(); for (const [k, v] of cookies) jar.set(k, v);
+  clock = '2027-01-02T09:00:00+08:00';
+  assert.doesNotMatch((await hit('/')).text, /Happy New Year/);
+  clock = '2027-01-01T09:00:00+08:00';
+});
+
+test('pages in 2027: WIGs, scoreboards, daily entry, sales, HQ, month, group', async () => {
+  // Until the first number of 1 January is in, the scoreboard counts through 31 December (2026 goal).
+  assert.doesNotMatch((await hit('/scoreboard?branch=WM')).text, /Supporting numbers/);
+  for (const b of (await db.query('SELECT id FROM branches WHERE active')).rows) for (const [k, v] of [['walkin', 1000], ['tx', 40]]) {
+    await db.query("INSERT INTO daily_entries (branch_id, entry_date, field_key, value, source) VALUES ($1, '2027-01-01', $2, $3, 'app')", [b.id, k, v]);
+  }
+  const w = await hit('/wigs');
+  assert.equal(w.status, 200); assert.match(w.text, /Tier A lines out of stock/); assert.match(w.text, /No data yet/);
+  for (const c of ['WM', 'BR', 'JH', 'Bangi', 'Ampang']) {
+    const s = await hit(`/scoreboard?branch=${c}`);
+    assert.equal(s.status, 200, c); assert.match(s.text, /October 2027|July 2027/); assert.match(s.text, /Supporting numbers/);
+    const d = await hit(`/daily?branch=${c}`);
+    assert.equal(d.status, 200, c); assert.match(d.text, /boxes filled in/);
+    assert.equal((await hit(`/month?branch=${c}`)).status, 200, c);
+  }
+  assert.match((await hit('/scoreboard?branch=WM')).text, /2,419/);
+  assert.match((await hit('/scoreboard?branch=Ampang')).text, /968[\s\S]*MYA Clinic/);
+  const old = await hit('/scoreboard?branch=WM&week=2026-12-21');
+  assert.equal(old.status, 200); assert.doesNotMatch(old.text, /Supporting numbers|October 2027/);
+  for (const p of ['/sales', '/sales?month=2026-12', '/group', '/hq', '/hq/today', '/hq/scoreboard', '/oos/scoreboard', '/branch/measures?branch=WM', '/weekly?branch=WM', '/commitments?branch=WM']) assert.equal((await hit(p)).status, 200, p);
+  assert.match((await hit('/sales?month=2026-12')).text, /aria-current="true"[^>]*>2026</);
+});
+
+test('Admin → Targets: pick 2027, change one month, see it; 2026 untouched', async () => {
+  const p = await hit('/admin/targets?branch=WM&year=2027');
+  assert.equal(p.status, 200);
+  const before = (await db.query("SELECT sum(target) AS s FROM measure_targets WHERE month LIKE '2026-%'")).rows[0].s;
+  const r = await hit('/admin/targets', { method: 'POST', form: { _csrf: csrf(p.text), branch: 'WM', year: '2027', 'sp[customers][2027-02]': '61' } });
+  assert.match(r.location || '', /year=2027/); assert.match(decodeURIComponent(r.location), /Saved 1 target/);
+  assert.match((await hit('/admin/targets?branch=WM&year=2027')).text, /value="61"/);
+  assert.equal((await db.query("SELECT sum(target) AS s FROM measure_targets WHERE month LIKE '2026-%'")).rows[0].s, before);
+  assert.equal((await hit('/admin/targets?branch=HQ&year=2027')).status, 200);
+  assert.equal((await hit('/admin/targets?branch=WM&year=2026')).status, 200);
+});

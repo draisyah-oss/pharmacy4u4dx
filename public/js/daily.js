@@ -109,10 +109,25 @@
     };
   }
 
+  // 31 Dec 2026 (CEO: "if they achieve, show the excitement"): a box that has just reached its target
+  // cheers once; nothing cheers on page load.
+  var ready = false; var cheered = {};
+  function cheer(el, state) {
+    var key = el.getAttribute('data-field');
+    if (state !== 'good') return;
+    if (ready && !cheered[key] && window.P4UCheer) {
+      var label = el.querySelector('label'); var name = label ? label.firstChild.textContent.trim() : 'Target';
+      window.P4UCheer.confetti(40); window.P4UCheer.toast('🎯 Target hit: ' + name + '!');
+      el.classList.add('is-hit');
+    }
+    cheered[key] = true;
+  }
+
   function paint(el) {
     var r = evaluate(el);
     el.classList.remove('is-good', 'is-short', 'is-error');
     if (r.state) el.classList.add('is-' + r.state);
+    if (!typing || typing !== el) cheer(el, r.state);
     el.classList.toggle('is-empty', rawOf(el) === '');
     var status = el.querySelector('.field-status');
     if (!el.classList.contains('has-error') || el.getAttribute('data-touched')) status.textContent = r.text;
@@ -135,6 +150,24 @@
     });
   }
 
+  // How far along today is: a bar, a word of encouragement, and a cheer when every box is in.
+  var box = document.querySelector('[data-fillbox]'); var wasFull = null;
+  function updateFill() {
+    if (!box) return;
+    var total = fields.length;
+    var n = fields.filter(function (el) { return rawOf(el) !== ''; }).length;
+    var hits = fields.filter(function (el) { return el.classList.contains('is-good'); }).length;
+    var left = total - n; var full = total > 0 && left === 0;
+    box.querySelector('[data-fill-text]').textContent = n + ' of ' + total + ' boxes filled in';
+    box.querySelector('[data-fill-bar]').style.width = (total ? n / total * 100 : 0) + '%';
+    box.classList.toggle('is-full', full);
+    var say = full ? 'Every box is in. Great work, team!' : n === 0 ? 'First number of the day – who goes first?'
+      : left <= 3 ? 'Nearly there – just ' + left + ' to go!' : n >= total / 2 ? 'Past halfway – keep going!' : 'Good start – keep going!';
+    box.querySelector('[data-fill-note]').textContent = say + (hits ? ' ' + hits + (hits === 1 ? ' target' : ' targets') + ' hit so far.' : '');
+    if (full && wasFull === false && window.P4UCheer) { window.P4UCheer.confetti(140); window.P4UCheer.toast('🎉 Every box is filled in!'); }
+    wasFull = full;
+  }
+
   var note = document.querySelector('[data-dirty-note]');
   function dirtyCount() {
     return fields.filter(function (el) { return rawOf(el) !== el.getAttribute('data-initial'); }).length;
@@ -146,14 +179,17 @@
     note.classList.toggle('is-dirty', n > 0);
   }
 
-  function refreshAll() { fields.forEach(paint); updateCounts(); updateDirty(); }
+  // The box being typed in waits until the person leaves it: "1" on the way to "12" isn't a win yet.
+  var typing = null;
+  function refreshAll() { fields.forEach(paint); updateCounts(); updateDirty(); updateFill(); ready = true; }
 
   form.addEventListener('input', function (e) {
     var el = e.target.closest('[data-field]');
     if (el) el.setAttribute('data-touched', '1');
+    typing = el;
     refreshAll(); // a parent number can change another field's state (e.g. transactions → %)
   });
-  form.addEventListener('change', refreshAll);
+  form.addEventListener('change', function () { typing = null; refreshAll(); });
 
   // Enter moves to the next box instead of submitting half-filled.
   form.addEventListener('keydown', function (e) {
