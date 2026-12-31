@@ -55,7 +55,7 @@ test('Bangi: BN online and bulk count in 2026, not from 1 January 2027', async (
   const { salesFieldsOf } = require('../../src/lib/period');
   const f = salesFieldsOf(await loadBranch(db, 'Bangi'));
   assert.ok(f('2026-12-31').includes('bulk'));
-  assert.deepEqual([...f('2027-01-01')].sort(), ['grab', 'walkin', 'zakat']);
+  assert.deepEqual([...f('2027-01-01')].sort(), ['walkin', 'zakat']);
 });
 
 test('1 January: welcome on the first page and the login page, gone on 2 January', async () => {
